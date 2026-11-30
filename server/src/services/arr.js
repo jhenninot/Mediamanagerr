@@ -1,0 +1,33 @@
+import { request } from '../lib/http.js';
+
+/** Client commun Radarr / Sonarr (API v3) */
+export function arrClient(cfg, name) {
+  const call = (method, p, body, params) =>
+    request(`${cfg.url}/api/v3${p}${params ? `?${new URLSearchParams(params)}` : ''}`, {
+      method,
+      body,
+      headers: { 'X-Api-Key': cfg.apiKey },
+      timeout: 30000,
+    });
+  return {
+    name,
+    get: (p, params) => call('GET', p, undefined, params),
+    post: (p, body) => call('POST', p, body),
+    async ping() {
+      const s = await call('GET', '/system/status');
+      return `${name} ${s.version}`;
+    },
+    rootFolders: () => call('GET', '/rootfolder'),
+    qualityProfiles: () => call('GET', '/qualityprofile'),
+  };
+}
+
+/** Choisit le dossier racine / profil qualité : config, sinon le premier disponible */
+export async function pickDefaults(client, cfg) {
+  const [roots, profiles] = await Promise.all([client.rootFolders(), client.qualityProfiles()]);
+  const rootFolderPath = cfg.rootFolder || roots[0]?.path;
+  const qualityProfileId = cfg.qualityProfileId || profiles[0]?.id;
+  if (!rootFolderPath) throw new Error(`Aucun dossier racine configuré dans ${client.name}`);
+  if (!qualityProfileId) throw new Error(`Aucun profil de qualité dans ${client.name}`);
+  return { rootFolderPath, qualityProfileId };
+}

@@ -1,0 +1,61 @@
+// Toute la configuration vient des variables d'environnement (voir .env.example)
+const list = (v) =>
+  (v || '')
+    .split(/[,;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const trimUrl = (u) => (u || '').trim().replace(/\/+$/, '');
+
+export const config = {
+  port: Number(process.env.PORT || 8080),
+  dataDir: process.env.DATA_DIR || '/data',
+  language: process.env.LANGUAGE || 'fr-FR',
+  region: process.env.REGION || 'FR',
+  cacheMinutes: Number(process.env.CACHE_MINUTES || 360),
+  maxSeeds: Number(process.env.MAX_SEEDS || 30),
+  minVoteCount: Number(process.env.MIN_VOTE_COUNT || 50),
+
+  tmdb: { apiKey: (process.env.TMDB_API_KEY || '').trim() },
+
+  jellyfin: {
+    url: trimUrl(process.env.JELLYFIN_URL),
+    apiKey: (process.env.JELLYFIN_API_KEY || '').trim(),
+    user: (process.env.JELLYFIN_USER || '').trim(),
+  },
+  radarr: {
+    url: trimUrl(process.env.RADARR_URL),
+    apiKey: (process.env.RADARR_API_KEY || '').trim(),
+    rootFolder: (process.env.RADARR_ROOT_FOLDER || '').trim(),
+    qualityProfileId: Number(process.env.RADARR_QUALITY_PROFILE_ID || 0) || null,
+    searchOnAdd: process.env.RADARR_SEARCH_ON_ADD !== 'false',
+  },
+  sonarr: {
+    url: trimUrl(process.env.SONARR_URL),
+    apiKey: (process.env.SONARR_API_KEY || '').trim(),
+    rootFolder: (process.env.SONARR_ROOT_FOLDER || '').trim(),
+    qualityProfileId: Number(process.env.SONARR_QUALITY_PROFILE_ID || 0) || null,
+    languageProfileId: Number(process.env.SONARR_LANGUAGE_PROFILE_ID || 0) || null,
+    monitor: (process.env.SONARR_MONITOR || 'all').trim(),
+    searchOnAdd: process.env.SONARR_SEARCH_ON_ADD !== 'false',
+  },
+  qbittorrent: {
+    url: trimUrl(process.env.QBITTORRENT_URL),
+    username: process.env.QBITTORRENT_USERNAME || '',
+    password: process.env.QBITTORRENT_PASSWORD || '',
+  },
+
+  // Goûts déclarés à la main (titres séparés par des virgules), utiles au démarrage
+  favorites: {
+    tv: list(process.env.FAVORITE_SERIES),
+    movie: list(process.env.FAVORITE_MOVIES),
+  },
+};
+
+export const isConfigured = {
+  tmdb: () => !!config.tmdb.apiKey,
+  jellyfin: () => !!(config.jellyfin.url && config.jellyfin.apiKey),
+  radarr: () => !!(config.radarr.url && config.radarr.apiKey),
+  sonarr: () => !!(config.sonarr.url && config.sonarr.apiKey),
+  qbittorrent: () => !!config.qbittorrent.url,
+};

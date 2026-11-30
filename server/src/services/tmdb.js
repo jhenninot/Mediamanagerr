@@ -1,0 +1,53 @@
+import { config } from '../config.js';
+import { request, limiter } from '../lib/http.js';
+import { TtlCache } from '../lib/cache.js';
+
+const BASE = (process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3').replace(/\/+$/, '');
+const cache = new TtlCache(24 * 3600 * 1000);
+const limit = limiter(8);
+
+export const IMG = 'https://image.tmdb.org/t/p/';
+
+function call(pathname, params = {}) {
+  const key = config.tmdb.apiKey;
+  const qs = new URLSearchParams({ language: config.language, ...params });
+  const headers = {};
+  // Jeton v4 ("Read Access Token", long JWT) ou clé v3 (32 caractères)
+  if (key.length > 40) headers.Authorization = `Bearer ${key}`;
+  else qs.set('api_key', key);
+  const url = `${BASE}${pathname}?${qs}`;
+  return cache.wrap(url, () => limit(() => request(url, { headers })));
+}
+
+export const tmdb = {
+  ping: () => call('/configuration'),
+  details: (type, id) => call(`/${type}/${id}`, { append_to_response: 'external_ids' }),
+  recommendations: (type, id, page = 1) => call(`/${type}/${id}/recommendations`, { page }),
+  similar: (type, id, page = 1) => call(`/${type}/${id}/similar`, { page }),
+  externalIds: (type, id) => call(`/${type}/${id}/external_ids`),
+  search: (type, query) => call(`/search/${type}`, { query }),
+  trending: (type) => call(`/trending/${type}/week`),
+  genres: (type) => call(`/genre/${type}/list`),
+  providers: (type, id) => call(`/${type}/${id}/watch/providers`),
+  /** source : imdb_id | tvdb_id */
+  find: (externalId, source) => call(`/find/${externalId}`, { external_source: source }),
+};
+
+/** Retrouve l'id TMDB à partir d'identifiants externes */
+export async function resolveTmdbId(type, { tmdb: tmdbId, imdb, tvdb } = {}) {
+  if (tmdbId) return Number(tmdbId);
+  const key = type === 'movie' ? 'movie_results' : 'tv_results';
+  for (const [id, source] of [
+    [imdb, 'imdb_id'],
+    [tvdb, 'tvdb_id'],
+  ]) {
+    if (!id) continue;
+    try {
+      const r = await tmdb.find(id, source);
+      if (r?.[key]?.[0]?.id) return r[key][0].id;
+    } catch {
+      /* on essaie la source suivante */
+    }
+  }
+  return null;
+}

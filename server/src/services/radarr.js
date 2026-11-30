@@ -1,0 +1,35 @@
+import { config } from '../config.js';
+import { arrClient, pickDefaults } from './arr.js';
+
+const client = arrClient(config.radarr, 'Radarr');
+
+export const radarr = {
+  ping: () => client.ping(),
+  options: async () => ({ rootFolders: await client.rootFolders(), qualityProfiles: await client.qualityProfiles() }),
+
+  async library() {
+    const movies = await client.get('/movie');
+    return movies.map((m) => ({
+      type: 'movie',
+      title: m.title,
+      ids: { tmdb: m.tmdbId, imdb: m.imdbId },
+      hasFile: m.hasFile,
+    }));
+  },
+
+  async add(tmdbId, opts = {}) {
+    const movie = await client.get('/movie/lookup/tmdb', { tmdbId });
+    if (movie.id) return { already: true, title: movie.title };
+    const defaults = await pickDefaults(client, config.radarr);
+    const body = {
+      ...movie,
+      rootFolderPath: opts.rootFolderPath || defaults.rootFolderPath,
+      qualityProfileId: Number(opts.qualityProfileId) || defaults.qualityProfileId,
+      monitored: true,
+      minimumAvailability: 'released',
+      addOptions: { searchForMovie: opts.search ?? config.radarr.searchOnAdd },
+    };
+    const added = await client.post('/movie', body);
+    return { added: true, title: added.title };
+  },
+};

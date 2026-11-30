@@ -1,0 +1,12 @@
+services:
+  mediamanagerr:
+    # Image construite depuis ce dépôt (Dockhand : « Build from Git » ou docker compose up -d --build)
+    build: .
+    image: mediamanagerr:latest
+    container_name: mediamanagerr
+    restart: unless-stopped
+    ports:
+      - "8085:8080"
+    env_file: .env
+    volumes:
+      - ./data:/data
