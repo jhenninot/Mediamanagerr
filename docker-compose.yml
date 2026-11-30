@@ -1,16 +1,23 @@
+# Mediamanagerr — prêt à coller tel quel dans Dockhand (aucun fichier .env nécessaire).
+# Seule JELLYFIN_URL est obligatoire : tout le reste (TMDB, Sonarr, Radarr, qBittorrent)
+# se règle ensuite dans l'interface, onglet « Réglages », par un administrateur Jellyfin.
 services:
   mediamanagerr:
-    # Image construite depuis ce dépôt (Dockhand : stack depuis Git, ou docker compose up -d --build)
-    build: .
+    # L'image est construite directement depuis le dépôt GitHub : rien à cloner.
+    build: https://github.com/jhenninot/Mediamanagerr.git#main
     image: mediamanagerr:latest
     container_name: mediamanagerr
     restart: unless-stopped
     ports:
       - "8085:8080"
-    env_file: .env
+    environment:
+      # Variables à définir dans Dockhand (ou remplacez directement les valeurs ici)
+      JELLYFIN_URL: ${JELLYFIN_URL:?Renseignez JELLYFIN_URL, par exemple http://192.168.1.10:8096}
+      # Facultatif : sinon une clé est générée et conservée dans le volume
+      SECRET_KEY: ${SECRET_KEY:-}
+      TZ: ${TZ:-Europe/Paris}
     volumes:
-      # Volume nommé : réglages chiffrés, sessions, titres écartés
-      # (un dossier hôte doit appartenir à l'UID 1000 pour être accessible en écriture)
+      # Réglages chiffrés, sessions, titres écartés
       - mediamanagerr-data:/data
 
 volumes:

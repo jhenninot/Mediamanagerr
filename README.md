@@ -14,19 +14,32 @@ Application web auto-hébergée qui se connecte à **Jellyfin**, **Radarr**, **S
 
 Stack : Node.js 22 + Express (API), Vue 3 + Vite (interface), une seule image Docker.
 
-## Installation (Docker / Dockhand)
+## Installation avec Dockhand (sans fichier .env)
 
-1. Copiez `.env.example` en `.env`. Seule **`JELLYFIN_URL`** est obligatoire ; renseignez aussi `SECRET_KEY` (`openssl rand -base64 32`). Les autres variables sont des valeurs initiales facultatives.
-2. Lancez :
+Le fichier [`docker-compose.yml`](docker-compose.yml) se colle tel quel : l'image est construite directement depuis ce dépôt GitHub, et une seule variable est obligatoire.
 
-   ```bash
-   docker compose up -d --build
-   ```
+1. Dans Dockhand, créez une nouvelle **stack** (par ex. `mediamanagerr`) et collez le contenu de `docker-compose.yml` dans l'éditeur.
+2. Dans les **variables d'environnement** de la stack, ajoutez :
 
-   Avec **Dockhand**, créez une stack à partir de ce dépôt Git (ou collez le `docker-compose.yml`) et renseignez les variables d'environnement de `.env.example` dans l'éditeur d'environnement de la stack.
+   | Variable | Valeur | |
+   |---|---|---|
+   | `JELLYFIN_URL` | `http://<ip-de-jellyfin>:8096` | obligatoire |
+   | `SECRET_KEY` | une longue chaîne aléatoire (`openssl rand -base64 32`) | conseillé |
 
-3. Ouvrez `http://<ip-du-serveur-docker>:8085` et connectez-vous avec un compte **administrateur Jellyfin**.
-4. Onglet **Réglages** : renseignez la clé TMDB (gratuite : <https://www.themoviedb.org/settings/api>), Sonarr, Radarr et qBittorrent. Chaque bloc est testé à l'enregistrement (pastille verte = OK).
+   Si vous préférez, remplacez directement `${JELLYFIN_URL:?…}` par l'URL dans le compose : aucune variable n'est alors nécessaire.
+3. Déployez la stack. Le premier déploiement construit l'image (une à deux minutes).
+4. Ouvrez `http://<ip-du-serveur-docker>:8085` et connectez-vous avec un compte **administrateur Jellyfin**.
+5. Onglet **Réglages** : renseignez la clé TMDB (gratuite : <https://www.themoviedb.org/settings/api>), puis Sonarr, Radarr et qBittorrent. Chaque bloc est testé à l'enregistrement (pastille verte = OK).
+
+**Mettre à jour** : redéployez la stack en forçant la reconstruction de l'image (option « rebuild / pull » de Dockhand, ou `docker compose build --no-cache && docker compose up -d`). Les réglages sont conservés dans le volume `mediamanagerr-data`.
+
+### Sans Dockhand
+
+```bash
+JELLYFIN_URL=http://192.168.1.10:8096 SECRET_KEY=$(openssl rand -base64 32) docker compose up -d --build
+```
+
+Toutes les autres variables (voir `.env.example`) sont facultatives : ce ne sont que des valeurs initiales, modifiables ensuite dans Réglages. Pour les utiliser, ajoutez-les dans le bloc `environment:` du compose ou dans les variables de la stack Dockhand.
 
 ## Utilisateurs et sécurité
 
