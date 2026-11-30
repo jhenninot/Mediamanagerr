@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { api } from '../api.js';
+import { api, session } from '../api.js';
 
 const props = defineProps({ item: Object, target: String });
 defineEmits(['add', 'dismiss']);
@@ -49,7 +49,8 @@ async function toggle() {
       </div>
 
       <div class="actions">
-        <button class="primary" @click="$emit('add')">+ {{ target }}</button>
+        <button v-if="session.permissions.canAdd" class="primary" @click="$emit('add')">+ {{ target }}</button>
+        <span v-else class="spacer"></span>
         <button class="ghost" title="Plus de détails" @click="toggle">{{ open ? '▲' : 'ℹ' }}</button>
         <button class="ghost" title="Pas intéressé : ne plus proposer" @click="$emit('dismiss')">✕</button>
       </div>
@@ -74,5 +75,5 @@ h3 .muted { font-weight: 400; font-size: 13px; }
 .overview { max-height: 180px; overflow: auto; }
 .small { font-size: 12px; }
 .actions { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
-.actions .primary { flex: 1; }
+.actions .primary, .actions .spacer { flex: 1; }
 </style>

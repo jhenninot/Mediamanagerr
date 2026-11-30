@@ -8,19 +8,16 @@ Application web auto-hébergée qui se connecte à **Jellyfin**, **Radarr**, **S
 - **Ajout en un clic** dans Sonarr / Radarr (dossier, profil de qualité, épisodes à surveiller, recherche immédiate).
 - **Détails** : résumé, saisons, chaîne, créateurs, plateformes de streaming disponibles en France.
 - **Téléchargements** : suivi en direct des torrents qBittorrent.
-- **Connexions** : état de chaque service pour diagnostiquer la configuration.
+- **Comptes Jellyfin** : chacun se connecte avec son identifiant Jellyfin et reçoit **ses propres** suggestions, basées sur **son** historique. Les titres écartés sont personnels.
+- **Réglages (admins)** : les administrateurs Jellyfin gèrent depuis l'interface les URL et clés de Jellyfin, TMDB, Sonarr, Radarr et qBittorrent, avec un test de connexion à l'enregistrement.
 - Interface en français, responsive (utilisable sur téléphone).
 
 Stack : Node.js 22 + Express (API), Vue 3 + Vite (interface), une seule image Docker.
 
 ## Installation (Docker / Dockhand)
 
-1. Obtenez une clé TMDB (gratuite) : <https://www.themoviedb.org/settings/api> (clé v3 ou « jeton d'accès en lecture »).
-2. Copiez `.env.example` en `.env` et renseignez les URL et clés API :
-   - Jellyfin : *Tableau de bord → Clés API*
-   - Radarr / Sonarr : *Settings → General → API Key*
-   - qBittorrent : identifiants de la WebUI
-3. Lancez :
+1. Copiez `.env.example` en `.env`. Seule **`JELLYFIN_URL`** est obligatoire ; renseignez aussi `SECRET_KEY` (`openssl rand -base64 32`). Les autres variables sont des valeurs initiales facultatives.
+2. Lancez :
 
    ```bash
    docker compose up -d --build
@@ -28,11 +25,23 @@ Stack : Node.js 22 + Express (API), Vue 3 + Vite (interface), une seule image Do
 
    Avec **Dockhand**, créez une stack à partir de ce dépôt Git (ou collez le `docker-compose.yml`) et renseignez les variables d'environnement de `.env.example` dans l'éditeur d'environnement de la stack.
 
-4. Ouvrez `http://<ip-du-serveur-docker>:8085`, puis l'onglet **Connexions** pour vérifier que tout est vert.
+3. Ouvrez `http://<ip-du-serveur-docker>:8085` et connectez-vous avec un compte **administrateur Jellyfin**.
+4. Onglet **Réglages** : renseignez la clé TMDB (gratuite : <https://www.themoviedb.org/settings/api>), Sonarr, Radarr et qBittorrent. Chaque bloc est testé à l'enregistrement (pastille verte = OK).
+
+## Utilisateurs et sécurité
+
+- **Connexion = compte Jellyfin.** Le mot de passe est vérifié par Jellyfin et n'est jamais stocké par Mediamanagerr. Les **administrateurs Jellyfin** sont administrateurs de l'appli (onglet Réglages) ; les autres voient leurs suggestions et les téléchargements.
+- Chaque utilisateur a ses suggestions, calculées à partir de **son** historique Jellyfin (lu avec son propre jeton), et sa liste de titres écartés.
+- Session : jeton aléatoire dans un cookie `HttpOnly`, `SameSite=Strict` (et `Secure` derrière HTTPS) ; le serveur n'en garde que l'empreinte SHA-256. Les droits sont revérifiés auprès de Jellyfin toutes les 10 minutes (compte désactivé = déconnexion).
+- 5 échecs de connexion par identifiant (10 par IP) en 15 minutes bloquent les tentatives.
+- Les clés API saisies dans Réglages sont chiffrées (AES-256-GCM) dans `/data/settings.json` avec `SECRET_KEY` et ne sont jamais renvoyées au navigateur.
+- Protection CSRF (en-tête obligatoire sur les requêtes d'écriture) et en-têtes de sécurité (CSP, X-Frame-Options…).
+- Option « Les utilisateurs non admin peuvent ajouter des titres » dans Réglages → Général.
+- Si l'URL Jellyfin enregistrée dans Réglages est erronée, la connexion retombe sur `JELLYFIN_URL` du `.env` : impossible de s'enfermer dehors.
 
 ### Derrière Nginx Proxy Manager
 
-Créez un *Proxy Host* (ex. `media.mondomaine.fr`) vers `http://<ip-du-serveur-docker>:8085`. L'application n'a **pas d'authentification** : si elle est exposée sur Internet, protégez-la (Access List de NPM avec mot de passe, ou accès réseau local / VPN uniquement), car elle peut ajouter des contenus dans Radarr/Sonarr.
+Créez un *Proxy Host* (ex. `media.mondomaine.fr`) vers `http://<ip-du-serveur-docker>:8085` et activez SSL (Let's Encrypt). Le cookie de session passe automatiquement en `Secure`. Si NPM n'est pas sur le réseau local du serveur Docker, réglez `TRUST_PROXY` sur son adresse IP.
 
 ### Conseils réseau
 
@@ -42,21 +51,18 @@ Les URL doivent être joignables **depuis le conteneur** : utilisez les IP local
 
 | Variable | Rôle |
 |---|---|
-| `TMDB_API_KEY` | **Obligatoire.** Clé v3 ou jeton v4 |
-| `JELLYFIN_URL`, `JELLYFIN_API_KEY`, `JELLYFIN_USER` | Historique et bibliothèque (utilisateur par défaut : premier administrateur) |
-| `RADARR_URL`, `RADARR_API_KEY` | Films possédés + ajout |
-| `SONARR_URL`, `SONARR_API_KEY` | Séries possédées + ajout (Sonarr v3 et v4) |
-| `RADARR_ROOT_FOLDER`, `RADARR_QUALITY_PROFILE_ID`, `SONARR_ROOT_FOLDER`, `SONARR_QUALITY_PROFILE_ID` | Valeurs proposées par défaut à l'ajout |
-| `SONARR_MONITOR` | `all`, `firstSeason`, `pilot`, `future`, `none` |
-| `RADARR_SEARCH_ON_ADD`, `SONARR_SEARCH_ON_ADD` | Lancer la recherche après ajout (`true` par défaut) |
-| `QBITTORRENT_URL`, `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` | Onglet Téléchargements |
-| `FAVORITE_SERIES`, `FAVORITE_MOVIES` | Titres aimés, séparés par des virgules (pratique tant que l'historique Jellyfin est maigre) |
+| `JELLYFIN_URL` | **Obligatoire.** Sert à la connexion (et de secours si l'URL des Réglages est fausse) |
+| `SECRET_KEY` | Clé de chiffrement des clés API enregistrées (sinon générée dans `/data/secret.key`) |
+| `SESSION_DAYS` | Durée des sessions (30 jours) |
+| `COOKIE_SECURE`, `TRUST_PROXY` | Réglages fins derrière un proxy (détection automatique par défaut) |
+| `USERS_CAN_ADD` | Valeur initiale de l'option d'ajout pour les non-admins |
+| `TMDB_API_KEY`, `JELLYFIN_API_KEY`, `RADARR_*`, `SONARR_*`, `QBITTORRENT_*`, `FAVORITE_SERIES`, `FAVORITE_MOVIES` | Valeurs initiales, modifiables ensuite dans **Réglages** |
 | `LANGUAGE`, `REGION` | `fr-FR` / `FR` par défaut |
 | `CACHE_MINUTES` | Durée de cache des suggestions (360) ; bouton « Actualiser » pour forcer |
 | `MAX_SEEDS` | Nombre de titres « graines » utilisés (30) |
 | `MIN_VOTE_COUNT` | Ignore les titres trop confidentiels sur TMDB (50) |
 
-Les titres écartés sont conservés dans `./data/state.json`.
+Le volume `mediamanagerr-data` (monté sur `/data`) contient les réglages (chiffrés), les sessions et les titres écartés : sauvegardez-le.
 
 ## Comment sont calculées les suggestions
 
@@ -76,4 +82,4 @@ cd web && npm install && npm run dev
 cd server && npm test
 ```
 
-API : `GET /api/status`, `GET /api/suggestions/:type` (`tv` | `movie`, `?refresh=1`), `GET /api/details/:type/:id`, `GET /api/options/:type`, `POST /api/add/:type/:tmdbId`, `POST /api/dismiss/:type/:tmdbId`, `DELETE /api/dismiss/:type`, `GET /api/downloads`.
+API (session requise) : `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET|PUT /api/admin/settings` et `GET /api/status` (admins), `GET /api/suggestions/:type` (`tv` | `movie`, `?refresh=1`), `GET /api/details/:type/:id`, `GET /api/options/:type`, `POST /api/add/:type/:tmdbId`, `POST /api/dismiss/:type/:tmdbId`, `DELETE /api/dismiss/:type`, `GET /api/downloads`.

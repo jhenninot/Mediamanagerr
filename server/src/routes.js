@@ -7,8 +7,11 @@ import { sonarr } from './services/sonarr.js';
 import { qbittorrent } from './services/qbittorrent.js';
 import { getSuggestions, dropFromCache, invalidate } from './suggestions.js';
 import { dismiss, undismissAll } from './lib/store.js';
+import { requireAuth, requireAdmin } from './auth.js';
+import { publicSettings, updateSettings } from './settings.js';
 
 export const api = Router();
+api.use(requireAuth);
 
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((e) => {
@@ -27,34 +30,29 @@ const checkType = (t) => {
 
 const services = {
   tmdb: { label: 'TMDB', ping: () => tmdb.ping().then(() => 'API TMDB joignable') },
-  jellyfin: { label: 'Jellyfin', ping: () => jellyfin.ping() },
+  jellyfin: { label: 'Jellyfin', ping: (user) => jellyfin.ping(user.jellyfin) },
   radarr: { label: 'Radarr', ping: () => radarr.ping() },
   sonarr: { label: 'Sonarr', ping: () => sonarr.ping() },
   qbittorrent: { label: 'qBittorrent', ping: () => qbittorrent.ping() },
 };
 
-api.get(
-  '/status',
-  wrap(async (_req, res) => {
-    const entries = await Promise.all(
-      Object.entries(services).map(async ([key, s]) => {
-        if (!isConfigured[key]()) return [key, { label: s.label, configured: false, ok: false }];
-        try {
-          return [key, { label: s.label, configured: true, ok: true, info: await s.ping() }];
-        } catch (e) {
-          return [key, { label: s.label, configured: true, ok: false, error: e.message }];
-        }
-      }),
-    );
-    res.json(Object.fromEntries(entries));
-  }),
-);
+async function checkService(key, user) {
+  const s = services[key];
+  if (!isConfigured[key]()) return { label: s.label, configured: false, ok: false };
+  try {
+    return { label: s.label, configured: true, ok: true, info: await s.ping(user) };
+  } catch (e) {
+    return { label: s.label, configured: true, ok: false, error: e.message };
+  }
+}
+
+// ─── Suggestions (chaque utilisateur a les siennes) ───
 
 api.get(
   '/suggestions/:type',
   wrap(async (req, res) => {
     const type = checkType(req.params.type);
-    res.json(await getSuggestions(type, { refresh: req.query.refresh === '1' }));
+    res.json(await getSuggestions(req.user, type, { refresh: req.query.refresh === '1' }));
   }),
 );
 
@@ -80,8 +78,37 @@ api.get(
   }),
 );
 
+api.post(
+  '/dismiss/:type/:id',
+  wrap(async (req, res) => {
+    const type = checkType(req.params.type);
+    const id = Number(req.params.id);
+    await dismiss(req.user.key, type, id);
+    dropFromCache(req.user, type, id);
+    res.json({ ok: true });
+  }),
+);
+
+api.delete(
+  '/dismiss/:type',
+  wrap(async (req, res) => {
+    const type = checkType(req.params.type);
+    await undismissAll(req.user.key, type);
+    invalidate(req.user, type);
+    res.json({ ok: true });
+  }),
+);
+
+// ─── Ajout dans Radarr / Sonarr ───
+
+const canAdd = (req, res, next) => {
+  if (req.user.isAdmin || config.general.usersCanAdd) return next();
+  res.status(403).json({ error: 'Seuls les administrateurs peuvent ajouter des titres' });
+};
+
 api.get(
   '/options/:type',
+  canAdd,
   wrap(async (req, res) => {
     const type = checkType(req.params.type);
     const svc = type === 'movie' ? radarr : sonarr;
@@ -99,37 +126,21 @@ api.get(
 
 api.post(
   '/add/:type/:id',
+  canAdd,
   wrap(async (req, res) => {
     const type = checkType(req.params.type);
     const id = Number(req.params.id);
     const key = type === 'movie' ? 'radarr' : 'sonarr';
     if (!isConfigured[key]()) return res.status(400).json({ error: `${key} n'est pas configuré` });
-    const result = await (type === 'movie' ? radarr : sonarr).add(id, req.body || {});
-    dropFromCache(type, id);
+    const { rootFolderPath, qualityProfileId, monitor, search } = req.body || {};
+    const result = await (type === 'movie' ? radarr : sonarr).add(id, { rootFolderPath, qualityProfileId, monitor, search });
+    console.log(`[api] ${req.user.name} a ajouté « ${result.title} » à ${key}`);
+    dropFromCache(req.user, type, id, { allUsers: true });
     res.json(result);
   }),
 );
 
-api.post(
-  '/dismiss/:type/:id',
-  wrap(async (req, res) => {
-    const type = checkType(req.params.type);
-    const id = Number(req.params.id);
-    await dismiss(type, id);
-    dropFromCache(type, id);
-    res.json({ ok: true });
-  }),
-);
-
-api.delete(
-  '/dismiss/:type',
-  wrap(async (req, res) => {
-    const type = checkType(req.params.type);
-    await undismissAll(type);
-    invalidate(type);
-    res.json({ ok: true });
-  }),
-);
+// ─── Téléchargements ───
 
 api.get(
   '/downloads',
@@ -138,3 +149,30 @@ api.get(
     res.json({ configured: true, ...(await qbittorrent.torrents()) });
   }),
 );
+
+// ─── Administration ───
+
+api.get(
+  '/status',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const entries = await Promise.all(Object.keys(services).map(async (k) => [k, await checkService(k, req.user)]));
+    res.json(Object.fromEntries(entries));
+  }),
+);
+
+api.get('/admin/settings', requireAdmin, (_req, res) => res.json(publicSettings()));
+
+api.put(
+  '/admin/settings',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const settings = updateSettings(req.body);
+    console.log(`[admin] ${req.user.name} a modifié les réglages : ${Object.keys(req.body || {}).join(', ')}`);
+    // On teste tout de suite les services modifiés
+    const tested = Object.keys(req.body || {}).filter((k) => services[k]);
+    const status = Object.fromEntries(await Promise.all(tested.map(async (k) => [k, await checkService(k, req.user)])));
+    res.json({ settings, status });
+  }),
+);
+

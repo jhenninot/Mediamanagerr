@@ -38,6 +38,9 @@ async function get(p, retry = true) {
 }
 
 export const qbittorrent = {
+  resetSession() {
+    sid = null;
+  },
   async ping() {
     const v = await get('/api/v2/app/version');
     return `qBittorrent ${v}`;

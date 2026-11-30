@@ -1,6 +1,6 @@
 services:
   mediamanagerr:
-    # Image construite depuis ce dépôt (Dockhand : « Build from Git » ou docker compose up -d --build)
+    # Image construite depuis ce dépôt (Dockhand : stack depuis Git, ou docker compose up -d --build)
     build: .
     image: mediamanagerr:latest
     container_name: mediamanagerr
@@ -9,4 +9,9 @@ services:
       - "8085:8080"
     env_file: .env
     volumes:
-      - ./data:/data
+      # Volume nommé : réglages chiffrés, sessions, titres écartés
+      # (un dossier hôte doit appartenir à l'UID 1000 pour être accessible en écriture)
+      - mediamanagerr-data:/data
+
+volumes:
+  mediamanagerr-data:

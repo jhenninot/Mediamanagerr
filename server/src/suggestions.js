@@ -52,13 +52,13 @@ async function genreMap(type) {
   }
 }
 
-async function compute(type) {
-  if (!isConfigured.tmdb()) throw new Error('TMDB_API_KEY manquant : impossible de calculer des suggestions');
+async function compute(type, user) {
+  if (!isConfigured.tmdb()) throw new Error('Clé API TMDB manquante : un administrateur doit la renseigner dans Réglages');
   const warnings = [];
 
   const [history, jfLibrary, arrLibrary, declared] = await Promise.all([
-    isConfigured.jellyfin() ? safe('Jellyfin (historique)', () => jellyfin.history(), warnings) : [],
-    isConfigured.jellyfin() ? safe('Jellyfin (bibliothèque)', () => jellyfin.library(), warnings) : [],
+    safe('Jellyfin (historique)', () => jellyfin.history(user.jellyfin), warnings),
+    safe('Jellyfin (bibliothèque)', () => jellyfin.library(user.jellyfin), warnings),
     type === 'movie'
       ? isConfigured.radarr()
         ? safe('Radarr', () => radarr.library(), warnings)
@@ -77,7 +77,7 @@ async function compute(type) {
 
   // Tout ce qu'on possède / a vu est exclu des suggestions
   const exclude = new Set([...historyR, ...jfLibR, ...arrLibR, ...declared].map((i) => i.tmdbId));
-  for (const id of await getDismissed(type)) exclude.add(id);
+  for (const id of await getDismissed(user.key, type)) exclude.add(id);
 
   const seeds = buildSeeds({ history: historyR, libraries: [...jfLibR, ...arrLibR], declared })
     .sort((a, b) => b.weight - a.weight)
@@ -114,22 +114,31 @@ async function compute(type) {
   };
 }
 
-export async function getSuggestions(type, { refresh = false } = {}) {
-  if (refresh) cache.map.delete(type);
-  return cache.wrap(type, () => compute(type));
+// Le cache est propre à chaque utilisateur
+const cacheKey = (user, type) => `${user.key}:${type}`;
+
+export async function getSuggestions(user, type, { refresh = false } = {}) {
+  if (refresh) cache.map.delete(cacheKey(user, type));
+  return cache.wrap(cacheKey(user, type), () => compute(type, user));
 }
 
-export function invalidate(type) {
-  if (type) cache.map.delete(type);
+/** Vide le cache d'un utilisateur, ou de tout le monde (changement de réglages) */
+export function invalidate(user, type) {
+  if (user) cache.map.delete(cacheKey(user, type));
   else cache.clear();
 }
 
-/** Retire un titre du cache sans tout recalculer (après ajout ou « pas intéressé ») */
-export function dropFromCache(type, tmdbId) {
-  const hit = cache.get(type);
-  if (hit && typeof hit.then === 'function') {
-    hit.then((r) => {
-      r.items = r.items.filter((i) => i.tmdbId !== tmdbId);
-    }).catch(() => {});
+/** Retire un titre des suggestions en cache sans tout recalculer. allUsers : après un ajout dans Sonarr/Radarr */
+export function dropFromCache(user, type, tmdbId, { allUsers = false } = {}) {
+  const keys = allUsers ? [...cache.map.keys()].filter((k) => k.endsWith(`:${type}`)) : [cacheKey(user, type)];
+  for (const k of keys) {
+    const hit = cache.get(k);
+    if (hit && typeof hit.then === 'function') {
+      hit
+        .then((r) => {
+          r.items = r.items.filter((i) => i.tmdbId !== tmdbId);
+        })
+        .catch(() => {});
+    }
   }
 }

@@ -3,13 +3,38 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { config, isConfigured } from './config.js';
+import { loadSettings, onSettingsChange } from './settings.js';
+import { authRoutes, csrfGuard, initAuth } from './auth.js';
 import { api } from './routes.js';
+import { invalidate } from './suggestions.js';
+import { qbittorrent } from './services/qbittorrent.js';
+
+loadSettings();
+initAuth();
+onSettingsChange((sections) => {
+  invalidate(); // les suggestions de tout le monde seront recalculées
+  if (sections.includes('qbittorrent')) qbittorrent.resetSession();
+});
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json());
+// Derrière Nginx Proxy Manager : on fait confiance à X-Forwarded-For / -Proto
+app.set('trust proxy', process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal');
+app.use(express.json({ limit: '100kb' }));
+app.use((_req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy':
+      "default-src 'self'; img-src 'self' https://image.tmdb.org data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+  });
+  next();
+});
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+app.use('/api', csrfGuard);
+app.use('/api/auth', authRoutes);
 app.use('/api', api);
 
 // Interface Vue compilée
@@ -24,4 +49,5 @@ app.listen(config.port, () => {
     .map(([k, f]) => `${k}=${f() ? 'oui' : 'non'}`)
     .join(' ');
   console.log(`Mediamanagerr écoute sur le port ${config.port} — services configurés : ${state}`);
+  if (!isConfigured.jellyfin()) console.warn('⚠ JELLYFIN_URL est requis : la connexion se fait avec les comptes Jellyfin.');
 });

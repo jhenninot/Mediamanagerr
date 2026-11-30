@@ -126,7 +126,7 @@ const since = computed(() =>
     </div>
 
     <div v-if="loading && !data" class="spinner"></div>
-    <p v-else-if="error" class="error">⚠ {{ error }} — vérifiez l'onglet Connexions.</p>
+    <p v-else-if="error" class="error">⚠ {{ error }} — un administrateur peut vérifier l'onglet Réglages.</p>
     <p v-else-if="data && !items.length" class="muted">Aucune suggestion avec ces filtres.</p>
 
     <div class="grid" :class="{ dim: loading }">

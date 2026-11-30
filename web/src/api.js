@@ -1,15 +1,36 @@
+import { reactive } from 'vue';
+
+// Session courante, partagée par toute l'interface
+export const session = reactive({ user: null, permissions: {}, checked: false });
+
 async function call(method, url, body) {
   const res = await fetch(`/api${url}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
+    credentials: 'same-origin',
+    headers: {
+      'X-Requested-With': 'mediamanagerr',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  if (res.status === 401 && !url.startsWith('/auth/login')) {
+    session.user = null; // session expirée : retour à l'écran de connexion
+  }
+  if (!res.ok) {
+    const err = new Error(data.error || `Erreur ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
 export const api = {
+  me: () => call('GET', '/auth/me'),
+  login: (username, password) => call('POST', '/auth/login', { username, password }),
+  logout: () => call('POST', '/auth/logout'),
+  settings: () => call('GET', '/admin/settings'),
+  saveSettings: (patch) => call('PUT', '/admin/settings', patch),
   status: () => call('GET', '/status'),
   suggestions: (type, refresh) => call('GET', `/suggestions/${type}${refresh ? '?refresh=1' : ''}`),
   details: (type, id) => call('GET', `/details/${type}/${id}`),

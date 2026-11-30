@@ -1,26 +1,21 @@
+import crypto from 'node:crypto';
 import { config } from '../config.js';
-import { request } from '../lib/http.js';
+import { request, HttpError } from '../lib/http.js';
 
-const headers = () => ({
-  Authorization: `MediaBrowser Client="Mediamanagerr", Device="server", DeviceId="mediamanagerr", Version="1.0.0", Token="${config.jellyfin.apiKey}"`,
-});
-const get = (p, params) =>
-  request(`${config.jellyfin.url}${p}${params ? `?${new URLSearchParams(params)}` : ''}`, { headers: headers() });
+/**
+ * Client Jellyfin.
+ * Les données d'un utilisateur sont lues avec SON jeton (obtenu à la connexion),
+ * donc chacun ne voit que son propre historique. La clé API est facultative.
+ */
+const authHeader = (token, deviceId = 'mediamanagerr-server') =>
+  `MediaBrowser Client="Mediamanagerr", Device="Mediamanagerr", DeviceId="${deviceId}", Version="1.0.0"${
+    token ? `, Token="${token}"` : ''
+  }`;
 
-let cachedUser = null;
-
-async function getUser() {
-  if (cachedUser) return cachedUser;
-  const users = await get('/Users');
-  const wanted = config.jellyfin.user.toLowerCase();
-  const user =
-    (wanted && users.find((u) => u.Name.toLowerCase() === wanted || u.Id === config.jellyfin.user)) ||
-    users.find((u) => u.Policy?.IsAdministrator) ||
-    users[0];
-  if (!user) throw new Error('Aucun utilisateur Jellyfin trouvé');
-  cachedUser = user;
-  return user;
-}
+const get = (token, p, params, base = config.jellyfin.url) =>
+  request(`${base}${p}${params ? `?${new URLSearchParams(params)}` : ''}`, {
+    headers: { Authorization: authHeader(token) },
+  });
 
 const ids = (item) => ({
   tmdb: item.ProviderIds?.Tmdb,
@@ -28,17 +23,63 @@ const ids = (item) => ({
   tvdb: item.ProviderIds?.Tvdb,
 });
 
+/** URL à utiliser pour la connexion : réglage, puis JELLYFIN_URL en secours */
+function loginUrls() {
+  return [...new Set([config.jellyfin.url, config.jellyfin.envUrl].filter(Boolean))];
+}
+
 export const jellyfin = {
-  async ping() {
-    const info = await get('/System/Info');
-    const user = await getUser();
-    return `Jellyfin ${info.Version} (utilisateur : ${user.Name})`;
+  /** Vérifie identifiant / mot de passe auprès de Jellyfin */
+  async authenticate(username, password) {
+    const urls = loginUrls();
+    if (!urls.length) throw new HttpError("Jellyfin n'est pas configuré (JELLYFIN_URL)", 503);
+    let lastError;
+    for (const base of urls) {
+      try {
+        const r = await request(`${base}/Users/AuthenticateByName`, {
+          method: 'POST',
+          headers: { Authorization: authHeader(null, `mm-${crypto.randomBytes(8).toString('hex')}`) },
+          body: { Username: username, Pw: password },
+        });
+        return {
+          userId: r.User.Id,
+          name: r.User.Name,
+          isAdmin: !!r.User.Policy?.IsAdministrator,
+          token: r.AccessToken,
+          serverUrl: base,
+        };
+      } catch (e) {
+        if (e.status === 401 || e.status === 403) {
+          const err = new HttpError('Identifiant ou mot de passe incorrect', 401);
+          throw err;
+        }
+        lastError = e; // serveur injoignable : on tente l'URL suivante
+      }
+    }
+    throw lastError;
   },
 
-  /** Toute la bibliothèque films + séries (pour exclure ce qu'on a déjà) */
-  async library() {
-    const user = await getUser();
-    const r = await get(`/Users/${user.Id}/Items`, {
+  /** Infos à jour sur l'utilisateur (vérifie aussi que le jeton est toujours valide) */
+  async me(auth) {
+    const u = await get(auth.token, '/Users/Me', null, auth.serverUrl);
+    return { userId: u.Id, name: u.Name, isAdmin: !!u.Policy?.IsAdministrator };
+  },
+
+  async logout(auth) {
+    await request(`${auth.serverUrl}/Sessions/Logout`, {
+      method: 'POST',
+      headers: { Authorization: authHeader(auth.token) },
+    }).catch(() => {});
+  },
+
+  async ping(auth) {
+    const info = await get(auth?.token || config.jellyfin.apiKey, '/System/Info/Public');
+    return `Jellyfin ${info.Version} (${info.ServerName})`;
+  },
+
+  /** Toute la bibliothèque films + séries de l'utilisateur (pour exclure ce qu'il a déjà) */
+  async library(auth) {
+    const r = await get(auth.token, `/Users/${auth.userId}/Items`, {
       Recursive: 'true',
       IncludeItemTypes: 'Movie,Series',
       Fields: 'ProviderIds',
@@ -47,52 +88,31 @@ export const jellyfin = {
     return (r.Items || []).map((i) => ({ type: i.Type === 'Movie' ? 'movie' : 'tv', title: i.Name, ids: ids(i) }));
   },
 
-  /** Historique : films vus, séries regardées (nb d'épisodes vus), favoris */
-  async history() {
-    const user = await getUser();
-    const base = `/Users/${user.Id}/Items`;
+  /** Historique de l'utilisateur : films vus, séries regardées (nb d'épisodes vus), favoris */
+  async history(auth) {
+    const base = `/Users/${auth.userId}/Items`;
+    const q = (params) => get(auth.token, base, { Recursive: 'true', EnableImages: 'false', ...params });
     const [movies, episodes, favorites] = await Promise.all([
-      get(base, {
-        Recursive: 'true',
-        IncludeItemTypes: 'Movie',
-        Filters: 'IsPlayed',
-        Fields: 'ProviderIds,UserData',
-        EnableImages: 'false',
-      }),
-      get(base, {
-        Recursive: 'true',
-        IncludeItemTypes: 'Episode',
-        Filters: 'IsPlayed',
-        Fields: 'UserData',
-        EnableImages: 'false',
-        Limit: '10000',
-      }),
-      get(base, {
-        Recursive: 'true',
-        IncludeItemTypes: 'Movie,Series',
-        Filters: 'IsFavorite',
-        Fields: 'ProviderIds',
-        EnableImages: 'false',
-      }),
+      q({ IncludeItemTypes: 'Movie', Filters: 'IsPlayed', Fields: 'ProviderIds,UserData' }),
+      q({ IncludeItemTypes: 'Episode', Filters: 'IsPlayed', Fields: 'UserData', Limit: '10000' }),
+      q({ IncludeItemTypes: 'Movie,Series', Filters: 'IsFavorite', Fields: 'ProviderIds,UserData' }),
     ]);
 
     // On regroupe les épisodes vus par série
     const bySeries = new Map();
     for (const ep of episodes.Items || []) {
       if (!ep.SeriesId) continue;
-      const s = bySeries.get(ep.SeriesId) || { count: 0, last: 0, name: ep.SeriesName };
+      const s = bySeries.get(ep.SeriesId) || { count: 0, last: 0 };
       s.count++;
       const d = Date.parse(ep.UserData?.LastPlayedDate || '') || 0;
       if (d > s.last) s.last = d;
       bySeries.set(ep.SeriesId, s);
     }
-    let series = [];
-    if (bySeries.size) {
-      const all = [...bySeries.keys()];
-      for (let i = 0; i < all.length; i += 100) {
-        const r = await get(base, { Ids: all.slice(i, i + 100).join(','), Fields: 'ProviderIds', EnableImages: 'false' });
-        series.push(...(r.Items || []));
-      }
+    const series = [];
+    const all = [...bySeries.keys()];
+    for (let i = 0; i < all.length; i += 100) {
+      const r = await q({ Ids: all.slice(i, i + 100).join(','), Fields: 'ProviderIds' });
+      series.push(...(r.Items || []));
     }
     const favIds = new Set((favorites.Items || []).map((f) => f.Id));
 
@@ -113,10 +133,18 @@ export const jellyfin = {
         lastPlayed: bySeries.get(s.Id).last,
         favorite: favIds.has(s.Id),
       })),
-      // favoris jamais lus
+      // favoris pas (encore) regardés
       ...(favorites.Items || [])
-        .filter((f) => !(f.UserData?.Played) && !bySeries.has(f.Id) && f.Type !== 'Movie')
-        .map((f) => ({ type: 'tv', title: f.Name, ids: ids(f), favorite: true, episodes: 0, lastPlayed: 0 })),
+        .filter((f) => !f.UserData?.Played && !bySeries.has(f.Id))
+        .map((f) => ({
+          type: f.Type === 'Movie' ? 'movie' : 'tv',
+          title: f.Name,
+          ids: ids(f),
+          favorite: true,
+          episodes: 0,
+          plays: 1,
+          lastPlayed: 0,
+        })),
     ];
   },
 };

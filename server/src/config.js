@@ -1,4 +1,5 @@
-// Toute la configuration vient des variables d'environnement (voir .env.example)
+// Valeurs initiales depuis les variables d'environnement (voir .env.example).
+// Les admins peuvent ensuite les modifier depuis l'interface (voir settings.js).
 const list = (v) =>
   (v || '')
     .split(/[,;\n]/)
@@ -12,6 +13,7 @@ export const config = {
   dataDir: process.env.DATA_DIR || '/data',
   language: process.env.LANGUAGE || 'fr-FR',
   region: process.env.REGION || 'FR',
+  sessionDays: Number(process.env.SESSION_DAYS || 30),
   cacheMinutes: Number(process.env.CACHE_MINUTES || 360),
   maxSeeds: Number(process.env.MAX_SEEDS || 30),
   minVoteCount: Number(process.env.MIN_VOTE_COUNT || 50),
@@ -20,8 +22,9 @@ export const config = {
 
   jellyfin: {
     url: trimUrl(process.env.JELLYFIN_URL),
+    // URL d'origine : toujours essayée pour la connexion si le réglage enregistré ne répond pas
+    envUrl: trimUrl(process.env.JELLYFIN_URL),
     apiKey: (process.env.JELLYFIN_API_KEY || '').trim(),
-    user: (process.env.JELLYFIN_USER || '').trim(),
   },
   radarr: {
     url: trimUrl(process.env.RADARR_URL),
@@ -54,7 +57,7 @@ export const config = {
 
 export const isConfigured = {
   tmdb: () => !!config.tmdb.apiKey,
-  jellyfin: () => !!(config.jellyfin.url && config.jellyfin.apiKey),
+  jellyfin: () => !!config.jellyfin.url,
   radarr: () => !!(config.radarr.url && config.radarr.apiKey),
   sonarr: () => !!(config.sonarr.url && config.sonarr.apiKey),
   qbittorrent: () => !!config.qbittorrent.url,
