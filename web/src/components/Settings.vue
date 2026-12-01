@@ -20,6 +20,7 @@ const sections = [
     fields: [
       { key: 'url', label: 'URL', placeholder: 'http://192.168.1.10:8989' },
       { key: 'apiKey', label: 'Clé API', secret: true },
+      { key: 'publicUrl', label: 'URL publique (facultative)', placeholder: 'https://sonarr.mondomaine.fr', help: "Adresse ouverte par le bouton « Ouvrir dans Sonarr ». Vide = l'URL ci-dessus." },
       { key: 'rootFolder', label: 'Dossier par défaut', source: 'rootFolders' },
       { key: 'qualityProfileId', label: 'Profil de qualité par défaut', source: 'qualityProfiles' },
       { key: 'languageProfileId', label: 'Profil de langue', source: 'languageProfiles', hideIfEmpty: true },
@@ -33,6 +34,7 @@ const sections = [
     fields: [
       { key: 'url', label: 'URL', placeholder: 'http://192.168.1.10:7878' },
       { key: 'apiKey', label: 'Clé API', secret: true },
+      { key: 'publicUrl', label: 'URL publique (facultative)', placeholder: 'https://radarr.mondomaine.fr', help: "Adresse ouverte par le bouton « Ouvrir dans Radarr ». Vide = l'URL ci-dessus." },
       { key: 'rootFolder', label: 'Dossier par défaut', source: 'rootFolders' },
       { key: 'qualityProfileId', label: 'Profil de qualité par défaut', source: 'qualityProfiles' },
       { key: 'searchOnAdd', label: 'Lancer la recherche après ajout', type: 'bool' },

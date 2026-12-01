@@ -5,6 +5,8 @@ import { tmdb } from './tmdb.js';
 const client = arrClient(config.sonarr, 'Sonarr');
 
 export const sonarr = {
+  /** Page de la série dans l'interface Sonarr (URL publique si renseignée) */
+  link: (s) => `${config.sonarr.publicUrl || config.sonarr.url}/series/${s.titleSlug}`,
   ping: () => client.ping(),
   options: async () => {
     const [rootFolders, qualityProfiles, languageProfiles] = await Promise.all([
@@ -31,7 +33,7 @@ export const sonarr = {
     if (!ext?.tvdb_id) throw new Error("Cette série n'a pas d'identifiant TheTVDB, Sonarr ne peut pas l'ajouter");
     const [series] = await client.get('/series/lookup', { term: `tvdb:${ext.tvdb_id}` });
     if (!series) throw new Error('Série introuvable dans Sonarr');
-    if (series.id) return { already: true, title: series.title };
+    if (series.id) return { already: true, title: series.title, link: sonarr.link(series) };
     const defaults = await pickDefaults(client, config.sonarr);
     const body = {
       ...series,
@@ -55,6 +57,6 @@ export const sonarr = {
       }
     }
     const added = await client.post('/series', body);
-    return { added: true, title: added.title };
+    return { added: true, title: added.title, link: sonarr.link(added) };
   },
 };

@@ -8,6 +8,7 @@ const emit = defineEmits(['close', 'added']);
 const opts = ref(null);
 const error = ref('');
 const busy = ref(false);
+const result = ref(null);
 const form = ref({ rootFolderPath: '', qualityProfileId: '', search: true, monitor: 'all' });
 
 onMounted(async () => {
@@ -28,7 +29,8 @@ async function submit() {
   busy.value = true;
   error.value = '';
   try {
-    emit('added', await api.add(props.type, props.item.tmdbId, form.value));
+    result.value = await api.add(props.type, props.item.tmdbId, form.value);
+    emit('added', result.value);
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -40,6 +42,15 @@ async function submit() {
 <template>
   <div class="backdrop" @click.self="emit('close')">
     <div class="dialog">
+      <template v-if="result">
+        <h2>{{ result.already ? `« ${result.title} » est déjà dans ${target}` : `« ${result.title} » ajouté à ${target} ✔` }}</h2>
+        <p class="muted">Vous pouvez ouvrir sa fiche dans {{ target }} pour la gérer (saisons, qualité, recherche…).</p>
+        <div class="actions">
+          <button type="button" @click="emit('close')">Fermer</button>
+          <a v-if="result.link" class="button primary" :href="result.link" target="_blank" rel="noopener" @click="emit('close')">Ouvrir dans {{ target }} ↗</a>
+        </div>
+      </template>
+      <template v-else>
       <h2>Ajouter « {{ item.title }} » à {{ target }}</h2>
       <div v-if="!opts && !error" class="spinner"></div>
       <form v-if="opts?.configured" @submit.prevent="submit">
@@ -73,6 +84,7 @@ async function submit() {
         <p class="error">{{ error }}</p>
         <div class="actions"><button @click="emit('close')">Fermer</button></div>
       </template>
+      </template>
     </div>
   </div>
 </template>
@@ -85,4 +97,7 @@ form { display: flex; flex-direction: column; gap: 12px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.button { display: inline-flex; align-items: center; border-radius: 8px; padding: 7px 12px; text-decoration: none; }
+.button.primary { background: var(--accent); color: #1a1300; font-weight: 600; }
+p { font-size: 14px; }
 </style>

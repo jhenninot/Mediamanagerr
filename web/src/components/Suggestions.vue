@@ -64,9 +64,8 @@ async function dismiss(item) {
 }
 
 function onAdded(item, result) {
-  adding.value = null;
+  // la fenêtre reste ouverte pour proposer « Ouvrir dans Sonarr / Radarr »
   remove(item);
-  flash(result.already ? `« ${result.title} » est déjà dans ${target.value}` : `« ${result.title} » ajouté à ${target.value} ✔`);
 }
 
 async function resetDismissed() {

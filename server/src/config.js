@@ -29,6 +29,8 @@ export const config = {
   radarr: {
     url: trimUrl(process.env.RADARR_URL),
     apiKey: (process.env.RADARR_API_KEY || '').trim(),
+    // Adresse utilisée par le navigateur pour ouvrir Radarr (ex. via Nginx Proxy Manager)
+    publicUrl: trimUrl(process.env.RADARR_PUBLIC_URL),
     rootFolder: (process.env.RADARR_ROOT_FOLDER || '').trim(),
     qualityProfileId: Number(process.env.RADARR_QUALITY_PROFILE_ID || 0) || null,
     searchOnAdd: process.env.RADARR_SEARCH_ON_ADD !== 'false',
@@ -36,6 +38,7 @@ export const config = {
   sonarr: {
     url: trimUrl(process.env.SONARR_URL),
     apiKey: (process.env.SONARR_API_KEY || '').trim(),
+    publicUrl: trimUrl(process.env.SONARR_PUBLIC_URL),
     rootFolder: (process.env.SONARR_ROOT_FOLDER || '').trim(),
     qualityProfileId: Number(process.env.SONARR_QUALITY_PROFILE_ID || 0) || null,
     languageProfileId: Number(process.env.SONARR_LANGUAGE_PROFILE_ID || 0) || null,

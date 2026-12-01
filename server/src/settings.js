@@ -14,6 +14,7 @@ export const SCHEMA = {
   radarr: {
     url: { url: true },
     apiKey: { secret: true },
+    publicUrl: { url: true },
     rootFolder: {},
     qualityProfileId: { number: true },
     searchOnAdd: { bool: true },
@@ -21,6 +22,7 @@ export const SCHEMA = {
   sonarr: {
     url: { url: true },
     apiKey: { secret: true },
+    publicUrl: { url: true },
     rootFolder: {},
     qualityProfileId: { number: true },
     languageProfileId: { number: true },

@@ -4,6 +4,8 @@ import { arrClient, pickDefaults } from './arr.js';
 const client = arrClient(config.radarr, 'Radarr');
 
 export const radarr = {
+  /** Page du film dans l'interface Radarr (URL publique si renseignée) */
+  link: (m) => `${config.radarr.publicUrl || config.radarr.url}/movie/${m.titleSlug || m.tmdbId}`,
   ping: () => client.ping(),
   options: async () => ({ rootFolders: await client.rootFolders(), qualityProfiles: await client.qualityProfiles() }),
 
@@ -19,7 +21,7 @@ export const radarr = {
 
   async add(tmdbId, opts = {}) {
     const movie = await client.get('/movie/lookup/tmdb', { tmdbId });
-    if (movie.id) return { already: true, title: movie.title };
+    if (movie.id) return { already: true, title: movie.title, link: radarr.link(movie) };
     const defaults = await pickDefaults(client, config.radarr);
     const body = {
       ...movie,
@@ -30,6 +32,6 @@ export const radarr = {
       addOptions: { searchForMovie: opts.search ?? config.radarr.searchOnAdd },
     };
     const added = await client.post('/movie', body);
-    return { added: true, title: added.title };
+    return { added: true, title: added.title, link: radarr.link(added) };
   },
 };
