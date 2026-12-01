@@ -31,6 +31,7 @@ export const api = {
   logout: () => call('POST', '/auth/logout'),
   settings: () => call('GET', '/admin/settings'),
   saveSettings: (patch) => call('PUT', '/admin/settings', patch),
+  arrOptions: (service) => call('GET', `/admin/arr-options/${service}`),
   status: () => call('GET', '/status'),
   suggestions: (type, refresh) => call('GET', `/suggestions/${type}${refresh ? '?refresh=1' : ''}`),
   details: (type, id) => call('GET', `/details/${type}/${id}`),

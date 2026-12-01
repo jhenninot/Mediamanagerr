@@ -6,7 +6,15 @@ const client = arrClient(config.sonarr, 'Sonarr');
 
 export const sonarr = {
   ping: () => client.ping(),
-  options: async () => ({ rootFolders: await client.rootFolders(), qualityProfiles: await client.qualityProfiles() }),
+  options: async () => {
+    const [rootFolders, qualityProfiles, languageProfiles] = await Promise.all([
+      client.rootFolders(),
+      client.qualityProfiles(),
+      // Profils de langue : Sonarr v3 uniquement (absents en v4)
+      client.get('/languageprofile').catch(() => []),
+    ]);
+    return { rootFolders, qualityProfiles, languageProfiles: Array.isArray(languageProfiles) ? languageProfiles : [] };
+  },
 
   async library() {
     const series = await client.get('/series');

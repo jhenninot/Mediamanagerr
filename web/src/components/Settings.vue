@@ -20,9 +20,9 @@ const sections = [
     fields: [
       { key: 'url', label: 'URL', placeholder: 'http://192.168.1.10:8989' },
       { key: 'apiKey', label: 'Clé API', secret: true },
-      { key: 'rootFolder', label: 'Dossier par défaut', placeholder: 'premier dossier de Sonarr' },
-      { key: 'qualityProfileId', label: 'Id du profil de qualité par défaut', type: 'number' },
-      { key: 'languageProfileId', label: 'Id du profil de langue (Sonarr v3 seulement)', type: 'number' },
+      { key: 'rootFolder', label: 'Dossier par défaut', source: 'rootFolders' },
+      { key: 'qualityProfileId', label: 'Profil de qualité par défaut', source: 'qualityProfiles' },
+      { key: 'languageProfileId', label: 'Profil de langue', source: 'languageProfiles', hideIfEmpty: true },
       { key: 'monitor', label: 'Épisodes surveillés par défaut', options: [['all', 'Tous'], ['firstSeason', 'Première saison'], ['pilot', 'Pilote'], ['future', 'Futurs épisodes'], ['none', 'Aucun']] },
       { key: 'searchOnAdd', label: 'Lancer la recherche après ajout', type: 'bool' },
     ],
@@ -33,8 +33,8 @@ const sections = [
     fields: [
       { key: 'url', label: 'URL', placeholder: 'http://192.168.1.10:7878' },
       { key: 'apiKey', label: 'Clé API', secret: true },
-      { key: 'rootFolder', label: 'Dossier par défaut', placeholder: 'premier dossier de Radarr' },
-      { key: 'qualityProfileId', label: 'Id du profil de qualité par défaut', type: 'number' },
+      { key: 'rootFolder', label: 'Dossier par défaut', source: 'rootFolders' },
+      { key: 'qualityProfileId', label: 'Profil de qualité par défaut', source: 'qualityProfiles' },
       { key: 'searchOnAdd', label: 'Lancer la recherche après ajout', type: 'bool' },
     ],
   },
@@ -64,6 +64,35 @@ const status = ref({});
 const saving = ref('');
 const messages = reactive({});
 const error = ref('');
+// Listes récupérées depuis Sonarr / Radarr : { sonarr: { rootFolders: [...], ... } }
+const arrLists = reactive({});
+
+async function loadArrLists(service) {
+  try {
+    arrLists[service] = await api.arrOptions(service);
+  } catch (e) {
+    arrLists[service] = { configured: true, error: e.message };
+  }
+}
+
+function listFor(section, field) {
+  return arrLists[section.key]?.[field.source] || [];
+}
+
+function fieldVisible(section, field) {
+  if (!field.source) return true;
+  const l = arrLists[section.key];
+  if (!l?.configured || l.error) return !field.hideIfEmpty;
+  return !(field.hideIfEmpty && !listFor(section, field).length);
+}
+
+function sourceHint(section) {
+  const l = arrLists[section.key];
+  if (!l) return 'Chargement des listes…';
+  if (!l.configured) return "Enregistrez d'abord l'URL et la clé API pour charger les listes.";
+  if (l.error) return `Listes indisponibles : ${l.error}`;
+  return '';
+}
 
 function fillForms(settings) {
   current.value = settings;
@@ -81,6 +110,7 @@ onMounted(async () => {
   try {
     fillForms(await api.settings());
     status.value = await api.status();
+    await Promise.all(['sonarr', 'radarr'].map(loadArrLists));
   } catch (e) {
     error.value = e.message;
   }
@@ -95,6 +125,7 @@ async function save(section, clearSecret) {
     const r = await api.saveSettings({ [section.key]: patch });
     fillForms(r.settings);
     Object.assign(status.value, r.status);
+    if (section.key === 'sonarr' || section.key === 'radarr') await loadArrLists(section.key);
     const st = r.status[section.key];
     messages[section.key] = !st ? '✔ Enregistré' : st.ok ? `✔ Enregistré — ${st.info}` : st.configured ? `⚠ Enregistré, mais : ${st.error}` : '✔ Enregistré (non configuré)';
   } catch (e) {
@@ -124,13 +155,24 @@ async function save(section, clearSecret) {
       </div>
       <p v-if="s.help" class="muted small">{{ s.help }}</p>
       <div v-if="current" class="fields">
-        <label v-for="f in s.fields" :key="f.key" :class="{ check: f.type === 'bool', wide: f.type === 'list' }">
+        <template v-for="f in s.fields" :key="f.key">
+        <label v-if="fieldVisible(s, f)" :class="{ check: f.type === 'bool', wide: f.type === 'list' }">
           <template v-if="f.type === 'bool'">
             <input v-model="forms[s.key][f.key]" type="checkbox" /> {{ f.label }}
           </template>
           <template v-else>
             {{ f.label }}
-            <select v-if="f.options" v-model="forms[s.key][f.key]">
+            <template v-if="f.source">
+              <select v-model="forms[s.key][f.key]" :disabled="!listFor(s, f).length">
+                <option value="">Automatique (premier de la liste)</option>
+                <option v-for="o in listFor(s, f)" :key="o.value" :value="o.value">{{ o.label }}</option>
+                <option v-if="forms[s.key][f.key] && !listFor(s, f).some((o) => o.value === forms[s.key][f.key])" :value="forms[s.key][f.key]">
+                  {{ forms[s.key][f.key] }} (introuvable)
+                </option>
+              </select>
+              <span v-if="sourceHint(s)" class="muted small">{{ sourceHint(s) }}</span>
+            </template>
+            <select v-else-if="f.options" v-model="forms[s.key][f.key]">
               <option v-for="[v, l] in f.options" :key="v" :value="v">{{ l }}</option>
             </select>
             <textarea v-else-if="f.type === 'list'" v-model="forms[s.key][f.key]" rows="4"></textarea>
@@ -147,6 +189,7 @@ async function save(section, clearSecret) {
             <span v-if="f.help" class="muted small">{{ f.help }}</span>
           </template>
         </label>
+        </template>
       </div>
       <div class="actions">
         <span class="small">{{ messages[s.key] }}</span>

@@ -161,6 +161,24 @@ api.get(
   }),
 );
 
+// Listes de Sonarr / Radarr (dossiers, profils) pour les menus déroulants des Réglages
+api.get(
+  '/admin/arr-options/:service',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const key = req.params.service;
+    if (key !== 'sonarr' && key !== 'radarr') return res.status(400).json({ error: 'service inconnu' });
+    if (!isConfigured[key]()) return res.json({ configured: false });
+    const o = await (key === 'sonarr' ? sonarr : radarr).options();
+    res.json({
+      configured: true,
+      rootFolders: o.rootFolders.map((r) => ({ value: r.path, label: r.path, freeSpace: r.freeSpace })),
+      qualityProfiles: o.qualityProfiles.map((q) => ({ value: q.id, label: q.name })),
+      languageProfiles: (o.languageProfiles || []).map((l) => ({ value: l.id, label: l.name })),
+    });
+  }),
+);
+
 api.get('/admin/settings', requireAdmin, (_req, res) => res.json(publicSettings()));
 
 api.put(
