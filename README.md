@@ -14,7 +14,8 @@ Application web auto-hébergée qui se connecte à **Jellyfin**, **Radarr**, **S
 - **Droits** : tout le monde consulte ; la gestion est réservée aux admins (ou ouverte à tous si l'option « les utilisateurs peuvent ajouter » est active) ; la suppression reste réservée aux admins.
 - **Comptes Jellyfin** : chacun se connecte avec son identifiant Jellyfin et reçoit **ses propres** suggestions, basées sur **son** historique. Les titres écartés sont personnels.
 - **Réglages (admins)** : les administrateurs Jellyfin gèrent depuis l'interface les URL et clés de Jellyfin, TMDB, Sonarr, Radarr et qBittorrent, avec un test de connexion à l'enregistrement.
-- Interface en français, responsive (utilisable sur téléphone).
+- **Recherche interactive** : choisissez vous-même la release parmi les résultats des indexeurs (qualité, taille, langues, seeders, rejets), depuis la bibliothèque (film, saison, épisode) ou juste après un ajout.
+- Interface en français, responsive, **installable sur téléphone (PWA)**.
 
 Stack : Node.js 22 + Express (API), Vue 3 + Vite (interface), une seule image Docker.
 
@@ -44,6 +45,16 @@ JELLYFIN_URL=http://192.168.1.10:8096 SECRET_KEY=$(openssl rand -base64 32) dock
 ```
 
 Toutes les autres variables (voir `.env.example`) sont facultatives : ce ne sont que des valeurs initiales, modifiables ensuite dans Réglages. Pour les utiliser, ajoutez-les dans le bloc `environment:` du compose ou dans les variables de la stack Dockhand.
+
+## Installer l'appli sur téléphone (PWA)
+
+L'appli doit être servie en **HTTPS** (par exemple via Nginx Proxy Manager avec un certificat Let's Encrypt) : c'est une exigence des navigateurs pour l'installation.
+
+- **Android (Chrome)** : ouvrez l'appli, puis le bouton **📲 Installer** en haut, ou le menu ⋮ → « Installer l'application ».
+- **iPhone / iPad (Safari)** : bouton Partager → « Sur l'écran d'accueil ».
+- **Ordinateur (Chrome / Edge)** : bouton 📲 Installer, ou l'icône d'installation dans la barre d'adresse.
+
+L'appli s'ouvre alors en plein écran avec sa propre icône, et un appui long sur l'icône donne des raccourcis vers la bibliothèque, « À venir » et l'activité. Les données ne sont jamais mises en cache : elles viennent toujours de votre serveur.
 
 ## Utilisateurs et sécurité
 

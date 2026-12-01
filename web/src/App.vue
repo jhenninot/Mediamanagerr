@@ -37,6 +37,21 @@ onMounted(async () => {
   }
 });
 
+// PWA : bouton « Installer » quand le navigateur le propose (Chrome / Edge / Android)
+const installPrompt = ref(null);
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt.value = e;
+});
+window.addEventListener('appinstalled', () => (installPrompt.value = null));
+async function install() {
+  const p = installPrompt.value;
+  if (!p) return;
+  p.prompt();
+  await p.userChoice.catch(() => null);
+  installPrompt.value = null;
+}
+
 async function logout() {
   await api.logout().catch(() => {});
   session.user = null;
@@ -55,6 +70,7 @@ async function logout() {
         </nav>
         <div class="user">
           <span :title="session.user.isAdmin ? 'Administrateur Jellyfin' : ''">{{ session.user.name }}<span v-if="session.user.isAdmin"> ★</span></span>
+          <button v-if="installPrompt" class="ghost" title="Installer l'appli sur cet appareil" @click="install">📲 Installer</button>
           <button class="ghost" title="Se déconnecter" @click="logout">Déconnexion</button>
         </div>
       </div>

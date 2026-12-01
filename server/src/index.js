@@ -40,7 +40,18 @@ app.use('/api', api);
 // Interface Vue compilée
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir, { maxAge: '1h', index: false }));
+  app.use(
+    express.static(publicDir, {
+      maxAge: '1h',
+      index: false,
+      setHeaders(res, file) {
+        // Le service worker et le manifeste doivent toujours être revérifiés (mises à jour de l'appli)
+        if (/(sw\.js|manifest\.webmanifest)$/.test(file)) res.set('Cache-Control', 'no-cache');
+        // Les fichiers compilés ont un nom unique : cache long
+        else if (file.includes(`${path.sep}assets${path.sep}`)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    }),
+  );
   app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 }
 
