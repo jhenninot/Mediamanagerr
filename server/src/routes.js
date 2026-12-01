@@ -5,6 +5,7 @@ import { jellyfin } from './services/jellyfin.js';
 import { radarr } from './services/radarr.js';
 import { sonarr } from './services/sonarr.js';
 import { qbittorrent } from './services/qbittorrent.js';
+import { getDetails, invalidateLibraries } from './details.js';
 import { getSuggestions, dropFromCache, invalidate } from './suggestions.js';
 import { dismiss, undismissAll } from './lib/store.js';
 import { requireAuth, requireAdmin } from './auth.js';
@@ -60,21 +61,7 @@ api.get(
   '/details/:type/:id',
   wrap(async (req, res) => {
     const type = checkType(req.params.type);
-    const id = Number(req.params.id);
-    const [d, providers] = await Promise.all([tmdb.details(type, id), tmdb.providers(type, id).catch(() => null)]);
-    const local = providers?.results?.[config.region];
-    res.json({
-      tagline: d.tagline,
-      runtime: d.runtime || d.episode_run_time?.[0] || null,
-      seasons: d.number_of_seasons || null,
-      episodes: d.number_of_episodes || null,
-      status: d.status,
-      networks: (d.networks || []).map((n) => n.name),
-      creators: (d.created_by || []).map((c) => c.name),
-      genres: (d.genres || []).map((g) => g.name),
-      overview: d.overview,
-      providers: (local?.flatrate || []).map((p) => p.provider_name),
-    });
+    res.json(await getDetails(type, Number(req.params.id), req.user));
   }),
 );
 
@@ -136,6 +123,7 @@ api.post(
     const result = await (type === 'movie' ? radarr : sonarr).add(id, { rootFolderPath, qualityProfileId, monitor, search });
     console.log(`[api] ${req.user.name} a ajouté « ${result.title} » à ${key}`);
     dropFromCache(req.user, type, id, { allUsers: true });
+    invalidateLibraries();
     res.json(result);
   }),
 );

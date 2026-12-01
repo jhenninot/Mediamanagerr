@@ -22,6 +22,20 @@ function call(pathname, params = {}) {
 export const tmdb = {
   ping: () => call('/configuration'),
   details: (type, id) => call(`/${type}/${id}`, { append_to_response: 'external_ids' }),
+  /** Fiche complète en un seul appel (casting, vidéos, recommandations, plateformes, âge conseillé) */
+  full: (type, id, language) =>
+    call(`/${type}/${id}`, {
+      ...(language ? { language } : {}),
+      append_to_response: [
+        'external_ids',
+        type === 'tv' ? 'aggregate_credits' : 'credits',
+        'videos',
+        'recommendations',
+        'watch/providers',
+        type === 'tv' ? 'content_ratings' : 'release_dates',
+      ].join(','),
+      include_video_language: `${(language || config.language).slice(0, 2)},en,null`,
+    }),
   recommendations: (type, id, page = 1) => call(`/${type}/${id}/recommendations`, { page }),
   similar: (type, id, page = 1) => call(`/${type}/${id}/similar`, { page }),
   externalIds: (type, id) => call(`/${type}/${id}/external_ids`),

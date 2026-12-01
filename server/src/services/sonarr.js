@@ -6,7 +6,7 @@ const client = arrClient(config.sonarr, 'Sonarr');
 
 export const sonarr = {
   /** Page de la série dans l'interface Sonarr (URL publique si renseignée) */
-  link: (s) => `${config.sonarr.publicUrl || config.sonarr.url}/series/${s.titleSlug}`,
+  link: (s) => (s.titleSlug ? `${config.sonarr.publicUrl || config.sonarr.url}/series/${s.titleSlug}` : null),
   ping: () => client.ping(),
   options: async () => {
     const [rootFolders, qualityProfiles, languageProfiles] = await Promise.all([
@@ -24,6 +24,10 @@ export const sonarr = {
       type: 'tv',
       title: s.title,
       ids: { tmdb: s.tmdbId || undefined, tvdb: s.tvdbId, imdb: s.imdbId },
+      monitored: s.monitored,
+      episodeFileCount: s.statistics?.episodeFileCount ?? null,
+      episodeCount: s.statistics?.episodeCount ?? null,
+      link: sonarr.link(s),
     }));
   },
 

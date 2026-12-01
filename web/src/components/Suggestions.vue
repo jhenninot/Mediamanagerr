@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { api } from '../api.js';
 import SuggestionCard from './SuggestionCard.vue';
 import AddDialog from './AddDialog.vue';
+import DetailModal from './DetailModal.vue';
 
 const props = defineProps({ type: { type: String, required: true } });
 const isTv = computed(() => props.type === 'tv');
@@ -17,6 +18,8 @@ const sort = ref('score');
 const query = ref('');
 const showProfile = ref(false);
 const adding = ref(null);
+const detail = ref(null); // fiche ouverte : { tmdbId, because }
+const refreshKey = ref(0);
 const toast = ref('');
 
 async function load(refresh = false) {
@@ -66,6 +69,7 @@ async function dismiss(item) {
 function onAdded(item, result) {
   // la fenêtre reste ouverte pour proposer « Ouvrir dans Sonarr / Radarr »
   remove(item);
+  refreshKey.value++; // met à jour la fiche ouverte (« Ouvrir dans … »)
 }
 
 async function resetDismissed() {
@@ -136,9 +140,21 @@ const since = computed(() =>
         :target="target"
         @add="adding = item"
         @dismiss="dismiss(item)"
+        @open="detail = { tmdbId: item.tmdbId, because: item.because }"
       />
     </div>
 
+    <DetailModal
+      v-if="detail"
+      :type="type"
+      :tmdb-id="detail.tmdbId"
+      :because="detail.because"
+      :target="target"
+      :refresh-key="refreshKey"
+      @close="detail = null"
+      @add="(i) => (adding = i)"
+      @dismiss="dismiss"
+    />
     <AddDialog v-if="adding" :type="type" :item="adding" :target="target" @close="adding = null" @added="(r) => onAdded(adding, r)" />
     <Transition name="fade"><div v-if="toast" class="toast">{{ toast }}</div></Transition>
   </section>

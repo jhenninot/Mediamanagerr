@@ -6,7 +6,7 @@ Application web auto-hébergée qui se connecte à **Jellyfin**, **Radarr**, **S
 - **« Parce que vous avez aimé… »** : chaque suggestion indique les titres qui l'ont fait remonter.
 - **Exclusion automatique** de ce que vous avez déjà (Jellyfin, Radarr, Sonarr) et des titres écartés (✕).
 - **Ajout en un clic** dans Sonarr / Radarr (dossier, profil de qualité, épisodes à surveiller, recherche immédiate). Après l'ajout, un bouton **« Ouvrir dans Sonarr / Radarr »** mène directement à la fiche (renseignez l'« URL publique » dans Réglages si Sonarr/Radarr sont accessibles via Nginx Proxy Manager).
-- **Détails** : résumé, saisons, chaîne, créateurs, plateformes de streaming disponibles en France.
+- **Fiche détaillée** (clic sur une affiche) : synopsis, distribution, bande-annonce lue sur place, saisons, titres similaires (navigables), plateformes de streaming en France, et état dans vos services (Jellyfin, Sonarr/Radarr, qBittorrent).
 - **Téléchargements** : suivi en direct des torrents qBittorrent.
 - **Comptes Jellyfin** : chacun se connecte avec son identifiant Jellyfin et reçoit **ses propres** suggestions, basées sur **son** historique. Les titres écartés sont personnels.
 - **Réglages (admins)** : les administrateurs Jellyfin gèrent depuis l'interface les URL et clés de Jellyfin, TMDB, Sonarr, Radarr et qBittorrent, avec un test de connexion à l'enregistrement.

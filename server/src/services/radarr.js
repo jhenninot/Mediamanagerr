@@ -16,6 +16,8 @@ export const radarr = {
       title: m.title,
       ids: { tmdb: m.tmdbId, imdb: m.imdbId },
       hasFile: m.hasFile,
+      monitored: m.monitored,
+      link: radarr.link(m),
     }));
   },
 
