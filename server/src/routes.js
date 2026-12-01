@@ -17,6 +17,7 @@ import {
   searchAllMissing,
   queueAction,
   invalidateLibraryCache,
+  coverDiagnostic,
 } from './library.js';
 import { getSuggestions, dropFromCache, invalidate } from './suggestions.js';
 import { dismiss, undismissAll } from './lib/store.js';
@@ -247,6 +248,13 @@ api.get(
       languageProfiles: (o.languageProfiles || []).map((l) => ({ value: l.id, label: l.name })),
     });
   }),
+);
+
+// Diagnostic des affiches : /api/admin/covers/movie ou /api/admin/covers/tv
+api.get(
+  '/admin/covers/:type',
+  requireAdmin,
+  wrap(async (req, res) => res.json(await coverDiagnostic(checkType(req.params.type)))),
 );
 
 api.get('/admin/settings', requireAdmin, (_req, res) => res.json(publicSettings()));
