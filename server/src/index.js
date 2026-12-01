@@ -25,7 +25,8 @@ app.use((_req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'same-origin',
+    // YouTube refuse les lecteurs intégrés sans origine (erreur 153) : on n'envoie que le domaine, jamais l'adresse complète
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Content-Security-Policy':
       "default-src 'self'; img-src 'self' https://image.tmdb.org https://i.ytimg.com data:; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
   });

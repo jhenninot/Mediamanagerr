@@ -2,6 +2,8 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { api, session } from '../api.js';
 import { streamingUrl } from '../util.js';
+
+const origin = location.origin; // YouTube exige l'origine de la page (sinon erreur 153)
 import { X, ArrowLeft, TriangleAlert, Star, Lightbulb, ExternalLink, Play, EyeOff, Check } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -158,7 +160,8 @@ function playTrailer() {
               <div id="mm-trailer" class="trailer">
                 <iframe
                   v-if="playing"
-                  :src="`https://www.youtube-nocookie.com/embed/${d.trailer.key}?autoplay=1&rel=0`"
+                  :src="`https://www.youtube-nocookie.com/embed/${d.trailer.key}?autoplay=1&rel=0&origin=${encodeURIComponent(origin)}`"
+                  referrerpolicy="strict-origin-when-cross-origin"
                   title="Bande-annonce"
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                   allowfullscreen
