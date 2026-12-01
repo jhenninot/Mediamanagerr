@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { api, session } from '../api.js';
 import { formatBytes, relDate, shortDate, duration, pad2 } from '../util.js';
 import DetailModal from './DetailModal.vue';
+import InteractiveSearch from './InteractiveSearch.vue';
 
 const props = defineProps({ type: String, id: Number });
 const emit = defineEmits(['close', 'changed', 'deleted']);
@@ -16,6 +17,7 @@ const toast = ref('');
 const confirmDelete = ref(false);
 const deleteFiles = ref(false);
 const showFiche = ref(false);
+const interactive = ref(null); // { seasonNumber?, episodeId?, episodeLabel? }
 
 const isTv = computed(() => props.type === 'tv');
 const target = computed(() => (isTv.value ? 'Sonarr' : 'Radarr'));
@@ -37,7 +39,7 @@ async function load() {
 }
 
 const onKey = (e) => {
-  if (e.key === 'Escape' && !showFiche.value) emit('close');
+  if (e.key === 'Escape' && !showFiche.value && !interactive.value) emit('close');
 };
 onMounted(() => {
   load();
@@ -92,6 +94,14 @@ const searchSeason = (s) => act(`ss-${s.number}`, 'searchSeason', { seasonNumber
 const setEpisode = (e, v) => act(`em-${e.id}`, 'monitorEpisodes', { episodeIds: [e.id], monitored: v });
 const searchEpisode = (s, e) => act(`es-${e.id}`, 'searchEpisodes', { episodeIds: [e.id] }, `Recherche de ${s.number}×${pad2(e.number)} lancée`, { reload: false });
 
+// Après un téléchargement manuel, la file d'attente se met à jour au bout de quelques secondes
+function onGrabbed() {
+  setTimeout(() => {
+    load();
+    emit('changed');
+  }, 2500);
+}
+
 async function doDelete() {
   busy.value = new Set([...busy.value, 'delete']);
   try {
@@ -140,6 +150,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
                   🔍 {{ missingCount ? `Rechercher les ${missingCount} manquants` : 'Rien à rechercher' }}
                 </button>
                 <button v-else class="primary" :disabled="isBusy('search')" @click="searchAll">🔍 {{ d.hasFile ? 'Rechercher une meilleure version' : 'Rechercher le film' }}</button>
+                <button title="Choisir soi-même la release parmi les résultats des indexeurs" @click="interactive = {}">👤 Recherche interactive</button>
                 <button :disabled="isBusy('refresh')" @click="refresh">↻ Actualiser</button>
                 <button :disabled="isBusy('monitored')" @click="setMonitored(!d.monitored)">
                   <span class="dot" :class="{ on: d.monitored }"></span>{{ d.monitored ? (isTv ? 'Surveillée' : 'Surveillé') : isTv ? 'Non surveillée' : 'Non surveillé' }}
@@ -174,6 +185,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
                   <div class="progress"><i :style="{ width: `${pct(s)}%`, background: seasonColor(s) }"></i></div>
                   <span class="muted small nowrap">{{ s.episodeFileCount }}/{{ s.episodeCount || s.totalEpisodeCount }}<template v-if="s.sizeOnDisk"> · {{ formatBytes(s.sizeOnDisk) }}</template></span>
                   <button v-if="canManage" class="ghost small" :disabled="isBusy(`ss-${s.number}`)" title="Rechercher la saison" @click="searchSeason(s)">🔍</button>
+                  <button v-if="canManage" class="ghost small" title="Recherche interactive de la saison" @click="interactive = { seasonNumber: s.number }">👤</button>
                 </div>
                 <div v-if="open.has(s.number)" class="eps">
                   <div v-for="e in s.episodes" :key="e.id" class="ep">
@@ -183,6 +195,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
                     <span class="state" :class="e.state.kind">{{ e.state.label }}</span>
                     <span class="muted small date">{{ e.airDate ? (Date.parse(e.airDate) > Date.now() ? `le ${shortDate(e.airDate)}` : `diffusé le ${shortDate(e.airDate)}`) : '' }}</span>
                     <button v-if="canManage" class="ghost small" :disabled="isBusy(`es-${e.id}`)" title="Rechercher l'épisode" @click="searchEpisode(s, e)">🔍</button>
+                    <button v-if="canManage" class="ghost small" title="Recherche interactive de l'épisode" @click="interactive = { episodeId: e.id, episodeLabel: `${s.number}×${pad2(e.number)} · ${e.title || ''}` }">👤</button>
                   </div>
                   <p v-if="!s.episodes.length" class="muted small pad-s">Aucun épisode connu.</p>
                 </div>
@@ -280,6 +293,17 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
       </template>
     </div>
     <DetailModal v-if="showFiche && d" :type="type" :tmdb-id="d.tmdbId" :target="target" @close="showFiche = false" />
+    <InteractiveSearch
+      v-if="interactive && d"
+      :type="type"
+      :id="id"
+      :title="d.title"
+      :season-number="interactive.seasonNumber ?? null"
+      :episode-id="interactive.episodeId ?? null"
+      :episode-label="interactive.episodeLabel || ''"
+      @close="interactive = null"
+      @grabbed="onGrabbed"
+    />
     <Transition name="fade"><div v-if="toast" class="toast">{{ toast }}</div></Transition>
   </div>
 </template>

@@ -38,7 +38,7 @@ export const sonarr = {
     if (!ext?.tvdb_id) throw new Error("Cette série n'a pas d'identifiant TheTVDB, Sonarr ne peut pas l'ajouter");
     const [series] = await client.get('/series/lookup', { term: `tvdb:${ext.tvdb_id}` });
     if (!series) throw new Error('Série introuvable dans Sonarr');
-    if (series.id) return { already: true, title: series.title, link: sonarr.link(series) };
+    if (series.id) return { already: true, id: series.id, title: series.title, link: sonarr.link(series) };
     const defaults = await pickDefaults(client, config.sonarr);
     const body = {
       ...series,
@@ -62,6 +62,6 @@ export const sonarr = {
       }
     }
     const added = await client.post('/series', body);
-    return { added: true, title: added.title, link: sonarr.link(added) };
+    return { added: true, id: added.id, title: added.title, link: sonarr.link(added) };
   },
 };

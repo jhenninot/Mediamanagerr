@@ -18,6 +18,7 @@ import {
   queueAction,
   invalidateLibraryCache,
   coverDiagnostic,
+  releases,
 } from './library.js';
 import { getSuggestions, dropFromCache, invalidate } from './suggestions.js';
 import { dismiss, undismissAll } from './lib/store.js';
@@ -170,6 +171,15 @@ api.get(
   wrap(async (req, res) => res.json(await libraryItem(checkType(req.params.type), req.params.id, req.user))),
 );
 
+// Recherche interactive : résultats des indexeurs (?season=N ou ?episodeId=N pour les séries)
+api.get(
+  '/library/:type/:id/releases',
+  canManage,
+  wrap(async (req, res) =>
+    res.json(await releases(checkType(req.params.type), req.params.id, { episodeId: req.query.episodeId, seasonNumber: req.query.season })),
+  ),
+);
+
 const ADMIN_ONLY = new Set(['delete']);
 api.post(
   '/library/:type/:id/:action',
@@ -181,7 +191,7 @@ api.post(
     }
     const type = checkType(req.params.type);
     const result = await runAction(type, req.params.id, action, req.body || {});
-    console.log(`[bibliothèque] ${req.user.name} : ${action} sur ${type} #${req.params.id}`);
+    console.log(`[bibliothèque] ${req.user.name} : ${action} sur ${type} #${req.params.id}${action === 'grab' && req.body?.title ? ` (${req.body.title})` : ''}`);
     if (action === 'delete') {
       invalidateLibraries();
       invalidate();

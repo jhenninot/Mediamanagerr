@@ -43,6 +43,9 @@ export const api = {
   library: (type) => call('GET', `/library/${type}`),
   libraryItem: (type, id) => call('GET', `/library/${type}/${id}`),
   libraryAction: (type, id, action, body = {}) => call('POST', `/library/${type}/${id}/${action}`, body),
+  releases: (type, id, { season, episodeId } = {}) =>
+    call('GET', `/library/${type}/${id}/releases?${new URLSearchParams(episodeId ? { episodeId } : season != null ? { season } : {})}`),
+  grab: (type, id, r) => call('POST', `/library/${type}/${id}/grab`, { guid: r.guid, indexerId: r.indexerId, title: r.title }),
   calendar: (days) => call('GET', `/calendar?days=${days}`),
   activity: () => call('GET', '/activity'),
   missing: () => call('GET', '/activity/missing'),

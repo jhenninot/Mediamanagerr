@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api, formatBytes } from '../api.js';
+import InteractiveSearch from './InteractiveSearch.vue';
 
 const props = defineProps({ type: String, item: Object, target: String });
 const emit = defineEmits(['close', 'added']);
@@ -9,7 +10,10 @@ const opts = ref(null);
 const error = ref('');
 const busy = ref(false);
 const result = ref(null);
+const interactive = ref(false);
 const form = ref({ rootFolderPath: '', qualityProfileId: '', search: true, monitor: 'all' });
+// « auto » : Sonarr/Radarr choisissent ; « interactive » : on choisit soi-même la release après l'ajout ; « none » : rien
+const searchMode = ref('auto');
 
 onMounted(async () => {
   try {
@@ -29,8 +33,9 @@ async function submit() {
   busy.value = true;
   error.value = '';
   try {
-    result.value = await api.add(props.type, props.item.tmdbId, form.value);
+    result.value = await api.add(props.type, props.item.tmdbId, { ...form.value, search: searchMode.value === 'auto' });
     emit('added', result.value);
+    if (searchMode.value === 'interactive' && result.value.id) interactive.value = true;
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -44,9 +49,10 @@ async function submit() {
     <div class="dialog">
       <template v-if="result">
         <h2>{{ result.already ? `« ${result.title} » est déjà dans ${target}` : `« ${result.title} » ajouté à ${target} ✔` }}</h2>
-        <p class="muted">Vous pouvez ouvrir sa fiche dans {{ target }} pour la gérer (saisons, qualité, recherche…).</p>
+        <p class="muted">Vous pouvez choisir vous-même une release avec la recherche interactive, ou ouvrir sa fiche dans {{ target }}.</p>
         <div class="actions">
           <button type="button" @click="emit('close')">Fermer</button>
+          <button v-if="result.id" type="button" @click="interactive = true">👤 Recherche interactive</button>
           <a v-if="result.link" class="button primary" :href="result.link" target="_blank" rel="noopener" @click="emit('close')">Ouvrir dans {{ target }} ↗</a>
         </div>
       </template>
@@ -73,7 +79,13 @@ async function submit() {
             <option value="none">Aucun</option>
           </select>
         </label>
-        <label class="check"><input v-model="form.search" type="checkbox" /> Lancer la recherche immédiatement</label>
+        <label>Recherche après l'ajout
+          <select v-model="searchMode">
+            <option value="auto">Automatique ({{ target }} choisit la meilleure release)</option>
+            <option value="interactive">Interactive (je choisis la release)</option>
+            <option value="none">Aucune pour l'instant</option>
+          </select>
+        </label>
         <p v-if="error" class="error">{{ error }}</p>
         <div class="actions">
           <button type="button" @click="emit('close')">Annuler</button>
@@ -86,6 +98,7 @@ async function submit() {
       </template>
       </template>
     </div>
+    <InteractiveSearch v-if="interactive && result?.id" :type="type" :id="result.id" :title="result.title" @close="interactive = false" />
   </div>
 </template>
 

@@ -434,6 +434,53 @@ export async function libraryItem(type, id, user) {
 
 // ─── Actions ───
 
+// ─── Recherche interactive ───
+
+const badRequest = (msg) => Object.assign(new Error(msg), { status: 400 });
+const rejectionText = (r) => (typeof r === 'string' ? r : r?.reason || r?.message || JSON.stringify(r));
+
+function mapRelease(r) {
+  return {
+    guid: r.guid,
+    indexerId: r.indexerId,
+    title: r.title,
+    indexer: r.indexer,
+    protocol: r.protocol, // torrent | usenet
+    quality: r.quality?.quality?.name || null,
+    size: r.size || 0,
+    seeders: r.seeders ?? null,
+    leechers: r.leechers ?? null,
+    age: r.age ?? null, // jours
+    ageHours: r.ageHours ?? null,
+    publishDate: r.publishDate || null,
+    languages: (r.languages || []).map((l) => l.name).filter((n) => n && n !== 'Unknown'),
+    customFormats: (r.customFormats || []).map((f) => f.name),
+    customFormatScore: r.customFormatScore ?? 0,
+    approved: !!r.approved,
+    rejections: (r.rejections || []).map(rejectionText),
+    downloadAllowed: r.downloadAllowed !== false,
+    fullSeason: !!r.fullSeason,
+    episodes: r.mappedEpisodeNumbers?.length ? r.mappedEpisodeNumbers : r.episodeNumbers || [],
+    infoUrl: /^https?:\/\//.test(r.infoUrl || '') ? r.infoUrl : null,
+  };
+}
+
+/** Résultats des indexeurs pour un film, une saison ou un épisode (sans rien télécharger) */
+export async function releases(type, id, { episodeId, seasonNumber } = {}) {
+  if (!configuredFor(type)) throw notConfigured(type);
+  const c = svcFor(type).client;
+  let params;
+  if (type === 'movie') params = { movieId: Number(id) };
+  else if (episodeId) params = { episodeId: Number(episodeId) };
+  else if (seasonNumber !== undefined && seasonNumber !== '') params = { seriesId: Number(id), seasonNumber: Number(seasonNumber) };
+  else throw badRequest('Précisez une saison ou un épisode');
+  const list = (await c.releases(params)) || [];
+  // Sonarr/Radarr trient déjà par préférence ; on garde cet ordre, les releases acceptées en premier
+  const items = list.map(mapRelease).map((r, i) => ({ ...r, rank: i }));
+  items.sort((a, b) => b.approved - a.approved || a.rank - b.rank);
+  return { total: items.length, approved: items.filter((r) => r.approved).length, items };
+}
+
 export async function runAction(type, id, action, body = {}) {
   if (!configuredFor(type)) throw notConfigured(type);
   const c = svcFor(type).client;
@@ -448,6 +495,10 @@ export async function runAction(type, id, action, body = {}) {
       break;
     case 'searchSeason':
       result = await c.command('SeasonSearch', { seriesId: id, seasonNumber: Number(body.seasonNumber) });
+      break;
+    case 'grab':
+      if (!body.guid || body.indexerId == null) throw badRequest('guid et indexerId sont requis');
+      result = await c.grab(String(body.guid), Number(body.indexerId));
       break;
     case 'searchEpisodes':
       result = await c.command('EpisodeSearch', { episodeIds: (body.episodeIds || []).map(Number) });

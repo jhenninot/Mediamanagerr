@@ -24,7 +24,7 @@ export const radarr = {
 
   async add(tmdbId, opts = {}) {
     const movie = await client.get('/movie/lookup/tmdb', { tmdbId });
-    if (movie.id) return { already: true, title: movie.title, link: radarr.link(movie) };
+    if (movie.id) return { already: true, id: movie.id, title: movie.title, link: radarr.link(movie) };
     const defaults = await pickDefaults(client, config.radarr);
     const body = {
       ...movie,
@@ -35,6 +35,6 @@ export const radarr = {
       addOptions: { searchForMovie: opts.search ?? config.radarr.searchOnAdd },
     };
     const added = await client.post('/movie', body);
-    return { added: true, title: added.title, link: radarr.link(added) };
+    return { added: true, id: added.id, title: added.title, link: radarr.link(added) };
   },
 };
