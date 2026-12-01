@@ -29,7 +29,7 @@ const GENRES = {
   ],
 };
 // Grands services proposés dans Explorer quand on n'y est pas abonné
-const BIG = ['netflix', 'amazon prime video', 'disney plus', 'canal+', 'apple tv+', 'apple tv plus', 'max', 'paramount plus', 'france tv', 'arte'];
+const BIG = ['netflix', 'amazon prime video', 'disney plus', 'canal+', 'apple tv', 'max', 'paramount plus', 'france tv', 'arte'];
 
 /** Toutes les rangées possibles pour un type, selon les abonnements de l'utilisateur */
 async function rowDefs(type, user) {

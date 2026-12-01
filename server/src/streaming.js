@@ -11,7 +11,12 @@ const STORE = /^(apple tv|google play movies|microsoft store|youtube|amazon vide
 const VARIANT = /\s+(?:(?:basic|standard)\s+)?with ads$|\s+(?:amazon|apple tv|roku premium)\s+channel$/i;
 
 /** Clé commune à toutes les variantes d'un service */
-export const providerKey = (name) => String(name || '').replace(VARIANT, '').trim().toLowerCase();
+export const providerKey = (name) => {
+  const k = String(name || '').replace(VARIANT, '').trim().toLowerCase();
+  return /^apple tv(\+| plus)$/.test(k) ? 'apple tv' : k; // Apple TV+ s'appelle désormais Apple TV
+};
+// Identifiant TMDB de l'abonnement Apple TV (ex-Apple TV+), à ne pas confondre avec la boutique de location
+const APPLE_SUB = 350;
 const logo = (p) => (p ? `${IMG}w92${p}` : null);
 const FILTERS = ['all', 'off', 'on'];
 
@@ -21,7 +26,7 @@ export async function providerCatalog() {
   const lists = await Promise.all(['movie', 'tv'].map((t) => tmdb.providerList(t, region).catch(() => ({ results: [] }))));
   const map = new Map();
   for (const p of lists.flatMap((l) => l.results || [])) {
-    if (STORE.test(p.provider_name)) continue;
+    if (STORE.test(p.provider_name) && p.provider_id !== APPLE_SUB) continue;
     const key = providerKey(p.provider_name);
     const priority = p.display_priorities?.[region] ?? p.display_priority ?? 999;
     const variant = VARIANT.test(p.provider_name);

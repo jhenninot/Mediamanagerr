@@ -33,7 +33,7 @@ const STREAMING_SEARCH = [
   [/^amazon prime video|^prime video/, (q) => `https://www.primevideo.com/search/ref=atv_nb_sug?phrase=${q}`],
   [/^disney/, (q) => `https://www.disneyplus.com/search?q=${q}`],
   [/^canal\+/, (q) => `https://www.canalplus.com/recherche/?q=${q}`],
-  [/^apple tv\+|^apple tv plus/, (q) => `https://tv.apple.com/fr/search?term=${q}`],
+  [/^apple tv(\+| plus)?$/, (q) => `https://tv.apple.com/fr/search?term=${q}`],
   [/^max\b|^hbo max/, (q) => `https://play.max.com/search?q=${q}`],
   [/^paramount/, (q) => `https://www.paramountplus.com/fr/search/?q=${q}`],
   [/^france\.?\s?tv/, (q) => `https://www.france.tv/recherche/?q=${q}`],
