@@ -18,8 +18,15 @@ export function arrClient(cfg, name) {
     /** Lance une commande (recherche, actualisation…) */
     command: (name, args = {}) => call('POST', '/command', { name, ...args }),
     /** Image d'affiche servie par Sonarr/Radarr (évite de dépendre d'hôtes externes) */
-    cover: (id, file = 'poster-500.jpg') =>
-      request(`${cfg.url}/MediaCover/${id}/${file}`, { headers: { 'X-Api-Key': cfg.apiKey }, raw: true, timeout: 20000 }),
+    cover: (id, file = 'poster-500.jpg', via = 'api') =>
+      request(
+        via === 'api'
+          ? `${cfg.url}/api/v3/mediacover/${id}/${file}`
+          : `${cfg.url}/MediaCover/${id}/${file}?apikey=${encodeURIComponent(cfg.apiKey)}`,
+        { headers: { 'X-Api-Key': cfg.apiKey, Accept: 'image/*' }, raw: true, timeout: 20000 },
+      ),
+    /** Image d'origine (TMDB, TheTVDB…) quand Sonarr/Radarr n'ont pas de copie locale */
+    remote: (url) => request(url, { headers: { Accept: 'image/*' }, raw: true, timeout: 20000 }),
     async ping() {
       const s = await call('GET', '/system/status');
       return `${name} ${s.version}`;

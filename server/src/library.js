@@ -176,11 +176,44 @@ export async function listLibrary(type) {
   });
 }
 
-/** Proxy des affiches : Sonarr/Radarr les servent avec la clé API */
+/**
+ * Proxy des affiches. Selon la version et l'authentification de Sonarr/Radarr, l'image locale
+ * n'est pas servie au même endroit : on essaie l'API, puis /MediaCover, puis l'image d'origine
+ * (TMDB / TheTVDB) téléchargée côté serveur. La méthode qui marche est mémorisée par service.
+ */
+const coverMode = {};
 export async function cover(type, id, file) {
   if (!configuredFor(type)) throw notConfigured(type);
-  return svcFor(type).client.cover(Number(id), file);
+  const { client } = svcFor(type);
+  id = Number(id);
+  const kind = file.startsWith('fanart') ? 'fanart' : 'poster';
+  const tries = [
+    () => client.cover(id, file, 'api'),
+    () => client.cover(id, file, 'static'),
+    async () => {
+      const item = await cache.wrap(`cover:${type}:${id}`, () => client.get(`/${type === 'tv' ? 'series' : 'movie'}/${id}`), 10 * 60 * 1000);
+      let url = item.images?.find((i) => i.coverType === kind)?.remoteUrl;
+      if (!/^https?:\/\//.test(url || '')) return null;
+      // TMDB : inutile de rapatrier l'original de plusieurs Mo
+      url = url.replace('/t/p/original/', kind === 'poster' ? '/t/p/w500/' : '/t/p/w1280/');
+      return client.remote(url);
+    },
+  ];
+  const order = coverMode[type] != null ? [coverMode[type], ...tries.keys()].filter((v, i, a) => a.indexOf(v) === i) : [...tries.keys()];
+  for (const n of order) {
+    const res = await tries[n]().catch(() => null);
+    if (res?.ok && (res.headers.get('content-type') || '').startsWith('image/')) {
+      coverMode[type] = n;
+      return res;
+    }
+  }
+  if (!coverWarned[type]) {
+    coverWarned[type] = true;
+    console.warn(`[bibliothèque] aucune affiche trouvée pour ${type} #${id} (API, /MediaCover et image d'origine en échec)`);
+  }
+  return null;
 }
+const coverWarned = {};
 
 // ─── Fiche de gestion ───
 
