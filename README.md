@@ -15,6 +15,7 @@ Application web auto-hébergée qui se connecte à **Jellyfin**, **Radarr**, **S
 - **Comptes Jellyfin** : chacun se connecte avec son identifiant Jellyfin et reçoit **ses propres** suggestions, basées sur **son** historique. Les titres écartés sont personnels.
 - **Réglages (admins)** : les administrateurs Jellyfin gèrent depuis l'interface les URL et clés de Jellyfin, TMDB, Sonarr, Radarr et qBittorrent, avec un test de connexion à l'enregistrement.
 - **Recherche interactive** : choisissez vous-même la release parmi les résultats des indexeurs (qualité, taille, langues, seeders, rejets), depuis la bibliothèque (film, saison, épisode) ou juste après un ajout.
+- **Mes abonnements** : chacun coche ses services de streaming (logos TMDB, offres en France). Dans les suggestions, un filtre « Pas sur mes services / Sur mes services » et un badge sur chaque affiche (« Sur Netflix », « À télécharger », « En location »…), avec un bouton « Regarder » quand le titre est déjà dans vos abonnements.
 - Interface en français, responsive, **installable sur téléphone (PWA)**.
 
 Stack : Node.js 22 + Express (API), Vue 3 + Vite (interface), une seule image Docker.

@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { api, session } from './api.js';
-import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone } from 'lucide-vue-next';
+import { api, session, resetStreaming } from './api.js';
+import Streaming from './components/Streaming.vue';
+import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut } from 'lucide-vue-next';
 import Login from './components/Login.vue';
 import Suggestions from './components/Suggestions.vue';
 import Library from './components/Library.vue';
@@ -19,8 +20,16 @@ const tabs = computed(() => [
 ]);
 // ancien onglet « Téléchargements » → Activité
 const tab = ref(location.hash.slice(1).replace('downloads', 'activity') || 'tv');
-const current = computed(() => (tabs.value.some((t) => t.key === tab.value) ? tab.value : 'tv'));
+// pages hors barre d'onglets (menu utilisateur)
+const extraPages = ['streaming'];
+const current = computed(() => (tabs.value.some((t) => t.key === tab.value) || extraPages.includes(tab.value) ? tab.value : 'tv'));
+const menuOpen = ref(false);
+function closeMenu(e) {
+  if (!e.target.closest?.('.user')) menuOpen.value = false;
+}
+document.addEventListener('click', closeMenu);
 const select = (k) => {
+  menuOpen.value = false;
   tab.value = k;
   history.replaceState(null, '', `#${k}`);
 };
@@ -54,7 +63,9 @@ async function install() {
 }
 
 async function logout() {
+  menuOpen.value = false;
   await api.logout().catch(() => {});
+  resetStreaming();
   session.user = null;
 }
 </script>
@@ -70,9 +81,14 @@ async function logout() {
           <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" :title="t.title || ''" @click="select(t.key)">{{ t.label }}</button>
         </nav>
         <div class="user">
-          <span :title="session.user.isAdmin ? 'Administrateur Jellyfin' : ''">{{ session.user.name }}<Star v-if="session.user.isAdmin" class="star" /></span>
-          <button v-if="installPrompt" class="ghost" title="Installer l'appli sur cet appareil" @click="install"><Smartphone />Installer</button>
-          <button class="ghost" title="Se déconnecter" @click="logout">Déconnexion</button>
+          <button class="ghost who" :class="{ open: menuOpen }" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+            <span :title="session.user.isAdmin ? 'Administrateur Jellyfin' : ''">{{ session.user.name }}</span><Star v-if="session.user.isAdmin" class="star" /><ChevronDown class="after chev" />
+          </button>
+          <div v-if="menuOpen" class="menu" role="menu">
+            <button role="menuitem" :class="{ active: current === 'streaming' }" @click="select('streaming')"><MonitorPlay />Mes abonnements</button>
+            <button v-if="installPrompt" role="menuitem" @click="install(); menuOpen = false"><Smartphone />Installer l'appli</button>
+            <button role="menuitem" @click="logout"><LogOut />Déconnexion</button>
+          </div>
         </div>
       </div>
     </header>
@@ -84,6 +100,7 @@ async function logout() {
       <Calendar v-if="current === 'calendar'" />
       <Activity v-if="current === 'activity'" />
       <Settings v-if="current === 'settings'" />
+      <Streaming v-if="current === 'streaming'" />
     </main>
     <!-- Barre d'onglets sur téléphone -->
     <nav class="tabbar">
@@ -102,7 +119,14 @@ async function logout() {
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 nav button { background: transparent; color: var(--muted); }
 nav button.active { background: var(--panel-2); color: var(--text); }
-.user { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+.user { position: relative; display: flex; align-items: center; font-size: 14px; }
+.who { color: var(--text); display: inline-flex; align-items: center; }
+.who .chev { width: 15px; height: 15px; color: var(--muted); transition: transform .15s; }
+.who.open .chev { transform: rotate(180deg); }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 45; min-width: 220px; background: var(--panel-2); border: 1px solid #333949; border-radius: 12px; padding: 6px; box-shadow: 0 12px 32px #000a; display: flex; flex-direction: column; gap: 2px; }
+.menu button { background: transparent; color: var(--text); text-align: left; padding: 9px 10px; border-radius: 8px; display: flex; align-items: center; }
+.menu button:hover, .menu button.active { background: #33384a; }
+.menu .lucide { color: var(--muted); margin-right: 10px; }
 .tabbar { display: none; }
 @media (max-width: 720px) {
   .bar nav { display: none; }

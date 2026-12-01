@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { api } from '../api.js';
+import { api, streaming, loadStreaming, saveStreaming } from '../api.js';
 import SuggestionCard from './SuggestionCard.vue';
 import AddDialog from './AddDialog.vue';
 import DetailModal from './DetailModal.vue';
-import { RefreshCw, TriangleAlert } from 'lucide-vue-next';
+import { RefreshCw, TriangleAlert, MonitorPlay } from 'lucide-vue-next';
 
 const props = defineProps({ type: { type: String, required: true } });
 const isTv = computed(() => props.type === 'tv');
@@ -34,7 +34,24 @@ async function load(refresh = false) {
     loading.value = false;
   }
 }
-onMounted(() => load());
+onMounted(() => {
+  load();
+  loadStreaming().catch(() => {});
+});
+
+// ─── Mes abonnements streaming ───
+const mine = computed(() => new Set(streaming.selected));
+const onMyServices = (i) => !!i.watch?.stream?.some((p) => mine.value.has(p.key));
+const hiddenByStreaming = computed(() => {
+  if (streaming.filter === 'all') return 0;
+  const all = data.value?.items || [];
+  return all.filter((i) => (streaming.filter === 'off' ? onMyServices(i) : !onMyServices(i))).length;
+});
+function setFilter(f) {
+  streaming.filter = f;
+  saveStreaming({ filter: f }).catch(() => {});
+}
+const goStreaming = () => (location.hash = '#streaming');
 
 const genres = computed(() => {
   const count = {};
@@ -46,6 +63,8 @@ const items = computed(() => {
   let list = data.value?.items || [];
   if (genre.value) list = list.filter((i) => i.genres.includes(genre.value));
   if (minRating.value) list = list.filter((i) => (i.rating || 0) >= minRating.value);
+  if (streaming.filter === 'off') list = list.filter((i) => !onMyServices(i));
+  else if (streaming.filter === 'on') list = list.filter(onMyServices);
   if (query.value) {
     const q = query.value.toLowerCase();
     list = list.filter((i) => `${i.title} ${i.originalTitle} ${i.because.join(' ')}`.toLowerCase().includes(q));
@@ -115,6 +134,16 @@ const since = computed(() =>
       </div>
     </div>
 
+    <div class="svcbar">
+      <span class="muted lbl"><MonitorPlay />Mes services</span>
+      <div class="seg">
+        <button :class="{ active: streaming.filter === 'all' }" @click="setFilter('all')">Tout</button>
+        <button :class="{ active: streaming.filter === 'off' }" title="Masquer ce que vous pouvez déjà regarder sur vos abonnements" @click="setFilter('off')"><span class="long">Pas sur mes services</span><span class="short">Non dispo</span></button>
+        <button :class="{ active: streaming.filter === 'on' }" @click="setFilter('on')"><span class="long">Sur mes services</span><span class="short">Dispo</span></button>
+      </div>
+      <a href="#streaming" class="small" @click.prevent="goStreaming">{{ streaming.configured ? `${streaming.selected.length} service${streaming.selected.length > 1 ? 's' : ''} · modifier` : 'Indiquer mes abonnements' }}</a>
+      <span v-if="hiddenByStreaming" class="muted small">· {{ hiddenByStreaming }} masqué{{ hiddenByStreaming > 1 ? 's' : '' }} {{ streaming.filter === 'off' ? '(déjà sur vos services)' : '(pas sur vos services)' }}</span>
+    </div>
     <div v-if="data" class="meta muted">
       Calculé le {{ since }} · {{ data.stats.history }} {{ isTv ? 'séries vues' : 'films vus' }} ·
       {{ data.stats.owned }} titres exclus (déjà possédés, vus ou écartés) ·
@@ -139,6 +168,7 @@ const since = computed(() =>
         :key="item.tmdbId"
         :item="item"
         :target="target"
+        :mine="mine"
         @add="adding = item"
         @dismiss="dismiss(item)"
         @open="detail = { tmdbId: item.tmdbId, because: item.because }"
@@ -167,6 +197,12 @@ h1 { font-size: 22px; margin: 0; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .filters input { width: 170px; }
 .meta { font-size: 13px; margin-bottom: 10px; }
+.svcbar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.svcbar .lbl { display: inline-flex; align-items: center; font-size: 13px; }
+.svcbar .lbl .lucide { margin-right: 6px; }
+.small { font-size: 13px; }
+.short { display: none; }
+@media (max-width: 560px) { .long { display: none; } .short { display: inline; } .svcbar .seg { width: 100%; } .svcbar .seg button { flex: 1; padding: 6px 4px; font-size: 12.5px; } }
 .warnings { background: #3a2a10; color: #ffd38a; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }
 .profile { background: var(--panel); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; }
 .profile p { margin: 0 0 8px; font-size: 13px; }

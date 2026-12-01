@@ -24,6 +24,7 @@ import { getSuggestions, dropFromCache, invalidate } from './suggestions.js';
 import { dismiss, undismissAll } from './lib/store.js';
 import { requireAuth, requireAdmin } from './auth.js';
 import { publicSettings, updateSettings } from './settings.js';
+import { streamingSettings, updateStreaming } from './streaming.js';
 
 export const api = Router();
 api.use(requireAuth);
@@ -98,6 +99,14 @@ api.delete(
     invalidate(req.user, type);
     res.json({ ok: true });
   }),
+);
+
+// ─── Abonnements streaming (propres à chaque utilisateur) ───
+
+api.get('/streaming', wrap(async (req, res) => res.json(await streamingSettings(req.user))));
+api.put(
+  '/streaming',
+  wrap(async (req, res) => res.json(updateStreaming(req.user, req.body || {}))),
 );
 
 // ─── Ajout dans Radarr / Sonarr ───

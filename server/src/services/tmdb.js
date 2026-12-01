@@ -43,6 +43,8 @@ export const tmdb = {
   trending: (type) => call(`/trending/${type}/week`),
   genres: (type) => call(`/genre/${type}/list`),
   providers: (type, id) => call(`/${type}/${id}/watch/providers`),
+  /** Liste des services de streaming d'un pays */
+  providerList: (type, region) => call(`/watch/providers/${type}`, { watch_region: region }),
   /** source : imdb_id | tvdb_id */
   find: (externalId, source) => call(`/find/${externalId}`, { external_source: source }),
 };

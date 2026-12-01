@@ -7,6 +7,7 @@ import { radarr } from './services/radarr.js';
 import { sonarr } from './services/sonarr.js';
 import { getDismissed } from './lib/store.js';
 import { buildSeeds, scoreCandidates, formatItem } from './recommender.js';
+import { watchInfo } from './streaming.js';
 
 const cache = new TtlCache(config.cacheMinutes * 60 * 1000);
 const resolveLimit = limiter(8);
@@ -104,13 +105,18 @@ async function compute(type, user) {
       .map((r, i) => ({ item: r, score: 100 - i, because: [] }));
   }
 
+  // Où voir chaque titre (pour le filtre « Mes abonnements ») : en parallèle, mis en cache 24 h par TMDB
+  const items = ranked.slice(0, 80).map((r) => formatItem(type, r.item, { genres, because: r.because, score: r.score, img: IMG }));
+  const watch = await Promise.all(items.map((i) => watchInfo(type, i.tmdbId)));
+  items.forEach((i, n) => (i.watch = watch[n]));
+
   return {
     type,
     generatedAt: new Date().toISOString(),
     warnings,
     profile: seeds.map((s) => ({ title: s.title, tmdbId: s.tmdbId, weight: Math.round(s.weight * 10) / 10, origins: s.origins })),
     stats: { history: historyR.length, owned: exclude.size, candidates: ranked.length },
-    items: ranked.slice(0, 80).map((r) => formatItem(type, r.item, { genres, because: r.because, score: r.score, img: IMG })),
+    items,
   };
 }
 

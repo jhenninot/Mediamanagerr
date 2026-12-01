@@ -3,6 +3,35 @@ import { reactive } from 'vue';
 // Session courante, partagée par toute l'interface
 export const session = reactive({ user: null, permissions: {}, checked: false });
 
+/** Abonnements streaming de l'utilisateur connecté (clés des services cochés, filtre des suggestions) */
+export const streaming = reactive({ loaded: false, configured: false, selected: [], filter: 'all' });
+let streamingLoad = null;
+export function loadStreaming(force = false) {
+  if (!streamingLoad || force) {
+    streamingLoad = api
+      .streaming()
+      .then((r) => {
+        Object.assign(streaming, { loaded: true, configured: r.configured, selected: r.selected, filter: r.filter });
+        return r;
+      })
+      .catch((e) => {
+        streamingLoad = null;
+        throw e;
+      });
+  }
+  return streamingLoad;
+}
+export function resetStreaming() {
+  streamingLoad = null;
+  Object.assign(streaming, { loaded: false, configured: false, selected: [], filter: 'all' });
+}
+export async function saveStreaming(patch) {
+  const r = await api.saveStreaming(patch);
+  if (patch.providers) Object.assign(streaming, { configured: true, selected: r.providers });
+  if (patch.filter) streaming.filter = r.filter;
+  return r;
+}
+
 async function call(method, url, body) {
   const res = await fetch(`/api${url}`, {
     method,
@@ -46,6 +75,8 @@ export const api = {
   releases: (type, id, { season, episodeId } = {}) =>
     call('GET', `/library/${type}/${id}/releases?${new URLSearchParams(episodeId ? { episodeId } : season != null ? { season } : {})}`),
   grab: (type, id, r) => call('POST', `/library/${type}/${id}/grab`, { guid: r.guid, indexerId: r.indexerId, title: r.title }),
+  streaming: () => call('GET', '/streaming'),
+  saveStreaming: (body) => call('PUT', '/streaming', body),
   calendar: (days) => call('GET', `/calendar?days=${days}`),
   activity: () => call('GET', '/activity'),
   missing: () => call('GET', '/activity/missing'),
