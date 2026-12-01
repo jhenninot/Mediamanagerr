@@ -121,12 +121,19 @@ api.post(
     const type = checkType(req.body?.type);
     const id = Number(req.body?.tmdbId);
     if (!Number.isInteger(id) || id <= 0) throw Object.assign(new Error('tmdbId invalide'), { status: 400 });
-    res.json({ ids: await addToFavorites(req.user, type, id) });
+    const ids = await addToFavorites(req.user, type, id);
+    invalidate(req.user, type); // les favoris pèsent dans « Pour vous » : recalcul à la prochaine visite
+    res.json({ ids });
   }),
 );
 api.delete(
   '/favorites/:type/:id',
-  wrap(async (req, res) => res.json({ ids: removeFromFavorites(req.user, checkType(req.params.type), Number(req.params.id)) })),
+  wrap(async (req, res) => {
+    const type = checkType(req.params.type);
+    const ids = removeFromFavorites(req.user, type, Number(req.params.id));
+    invalidate(req.user, type);
+    res.json({ ids });
+  }),
 );
 api.put('/favorites/prefs', wrap(async (req, res) => res.json(updateFavPrefs(req.user, req.body))));
 

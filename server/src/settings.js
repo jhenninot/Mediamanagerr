@@ -30,7 +30,7 @@ export const SCHEMA = {
     searchOnAdd: { bool: true },
   },
   qbittorrent: { url: { url: true }, username: {}, password: { secret: true } },
-  general: { usersCanAdd: { bool: true }, favoriteSeries: { list: true }, favoriteMovies: { list: true } },
+  general: { usersCanAdd: { bool: true } },
 };
 
 const listeners = [];
@@ -54,15 +54,14 @@ function applyToConfig(saved) {
       config[section][field] = def.secret ? decrypt(v) : v;
     }
   }
-  config.favorites.tv = config.general.favoriteSeries;
-  config.favorites.movie = config.general.favoriteMovies;
+  // anciens « titres aimés » des Réglages : repris une fois dans les favoris d'un administrateur
+  if (saved?.general?.favoriteSeries) config.favorites.tv = saved.general.favoriteSeries;
+  if (saved?.general?.favoriteMovies) config.favorites.movie = saved.general.favoriteMovies;
 }
 
 export function loadSettings() {
   config.general = {
     usersCanAdd: process.env.USERS_CAN_ADD !== 'false',
-    favoriteSeries: config.favorites.tv,
-    favoriteMovies: config.favorites.movie,
   };
   try {
     applyToConfig(readJson('settings.json', {}));

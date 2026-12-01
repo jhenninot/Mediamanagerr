@@ -56,8 +56,6 @@ const sections = [
     label: 'Général',
     fields: [
       { key: 'usersCanAdd', label: 'Les utilisateurs non admin peuvent ajouter des titres dans Sonarr / Radarr', type: 'bool' },
-      { key: 'favoriteSeries', label: 'Séries aimées (une par ligne), utilisées pour tous en plus de leur historique', type: 'list' },
-      { key: 'favoriteMovies', label: 'Films aimés (un par ligne)', type: 'list' },
     ],
   },
 ];

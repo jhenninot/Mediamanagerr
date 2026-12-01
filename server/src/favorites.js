@@ -1,12 +1,44 @@
 import { config, isConfigured } from './config.js';
 import { tmdb, IMG } from './services/tmdb.js';
-import { getFavorites, addFavorite, removeFavorite, getFavPrefs, setFavPrefs, saveFavorites } from './lib/store.js';
+import { getFavorites, addFavorite, removeFavorite, getFavPrefs, setFavPrefs, saveFavorites, legacyFavoritesDone, markLegacyFavoritesDone } from './lib/store.js';
 import { watchInfo, streamingSettings } from './streaming.js';
-import { ownership } from './suggestions.js';
+import { ownership, invalidate } from './suggestions.js';
 
 // Favoris : titres mis de côté par chaque utilisateur, sans les ajouter à Sonarr / Radarr
 
 const NEWS_DAYS = 30; // durée d'affichage de « Nouveau sur … »
+
+/**
+ * Les « Séries / Films aimés » des anciens Réglages (ou FAVORITE_SERIES / FAVORITE_MOVIES)
+ * deviennent, une seule fois, les favoris du premier administrateur qui se connecte.
+ */
+let migrating = null;
+export function migrateLegacyFavorites(user) {
+  if (!user?.isAdmin || legacyFavoritesDone() || !isConfigured.tmdb()) return Promise.resolve();
+  const titles = [...config.favorites.tv.map((t) => ['tv', t]), ...config.favorites.movie.map((t) => ['movie', t])];
+  if (!titles.length) {
+    markLegacyFavoritesDone(user.name);
+    return Promise.resolve();
+  }
+  migrating ??= (async () => {
+    let n = 0;
+    for (const [type, title] of titles) {
+      try {
+        const best = (await tmdb.search(type, title)).results?.[0];
+        if (best) {
+          await addToFavorites(user, type, best.id);
+          n++;
+        }
+      } catch {
+        /* titre introuvable : ignoré */
+      }
+    }
+    markLegacyFavoritesDone(user.name);
+    if (n) ['tv', 'movie'].forEach((t) => invalidate(user, t));
+    console.log(`[favoris] ${n} titre(s) aimé(s) des anciens Réglages repris dans les favoris de ${user.name}`);
+  })().finally(() => (migrating = null));
+  return migrating;
+}
 
 /** Identifiants des favoris, pour afficher les cœurs */
 export function favoriteIds(user) {
@@ -50,6 +82,7 @@ function jellyfinLink(id) {
 
 /** Favoris enrichis : où les regarder, état Jellyfin / Sonarr / Radarr, nouveautés sur vos services */
 export async function listFavorites(user) {
+  await migrateLegacyFavorites(user);
   const favs = getFavorites(user.key);
   const prefs = getFavPrefs(user.key);
   const mine = new Set((await streamingSettings(user)).selected);

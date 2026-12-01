@@ -2,8 +2,8 @@
  * Moteur de suggestions.
  *
  * 1. On construit un « profil » de graines (films / séries que vous aimez) à partir
- *    de l'historique Jellyfin, des favoris, de la bibliothèque Radarr/Sonarr et des
- *    titres déclarés dans FAVORITE_SERIES / FAVORITE_MOVIES.
+ *    de l'historique Jellyfin (et de ses favoris), de la bibliothèque Radarr/Sonarr et
+ *    des favoris Mediamanagerr de l'utilisateur (le cœur sur les affiches).
  * 2. Pour chaque graine, on récupère les recommandations et titres similaires TMDB.
  * 3. Chaque candidat accumule un score pondéré par le poids de la graine et son rang,
  *    corrigé par la note TMDB. On retire ce que vous possédez déjà ou avez écarté.
@@ -48,8 +48,8 @@ export function buildSeeds({ history = [], libraries = [], declared = [] }, now 
     if (!s.origins.includes(origin)) s.origins.push(origin);
     seeds.set(key, s);
   };
-  for (const h of history) add(h, historyWeight(h, now), h.favorite ? 'favori' : 'vu');
-  for (const d of declared) add(d, WEIGHTS.declared, 'déclaré');
+  for (const h of history) add(h, historyWeight(h, now), h.favorite ? 'favori Jellyfin' : 'vu');
+  for (const d of declared) add(d, WEIGHTS.declared, 'mes favoris');
   for (const l of libraries) add(l, WEIGHTS.library, 'bibliothèque');
   return [...seeds.values()];
 }

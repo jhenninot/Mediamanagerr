@@ -85,7 +85,7 @@ Les URL doivent être joignables **depuis le conteneur** : utilisez les IP local
 | `SESSION_DAYS` | Durée des sessions (30 jours) |
 | `COOKIE_SECURE`, `TRUST_PROXY` | Réglages fins derrière un proxy (détection automatique par défaut) |
 | `USERS_CAN_ADD` | Valeur initiale de l'option d'ajout pour les non-admins |
-| `TMDB_API_KEY`, `JELLYFIN_API_KEY`, `RADARR_*`, `SONARR_*`, `QBITTORRENT_*`, `FAVORITE_SERIES`, `FAVORITE_MOVIES` | Valeurs initiales, modifiables ensuite dans **Réglages** |
+| `TMDB_API_KEY`, `JELLYFIN_API_KEY`, `RADARR_*`, `SONARR_*`, `QBITTORRENT_*` | Valeurs initiales, modifiables ensuite dans **Réglages** |
 | `LANGUAGE`, `REGION` | `fr-FR` / `FR` par défaut |
 | `CACHE_MINUTES` | Durée de cache des suggestions (360) ; bouton « Actualiser » pour forcer |
 | `MAX_SEEDS` | Nombre de titres « graines » utilisés (30) |
@@ -102,7 +102,7 @@ Chaque utilisateur peut mettre un titre de côté avec le **cœur** (cartes « P
 - signale **Nouveau sur …** quand un favori arrive sur l'un de vos services (point rose sur le menu) ;
 - peut retirer automatiquement les titres vus dans Jellyfin.
 
-Les favoris comptent aussi comme des goûts déclarés pour les suggestions « Pour vous ». Pour le lien « Regarder dans Jellyfin », renseignez au besoin l'**URL publique** de Jellyfin dans Réglages (ou `JELLYFIN_PUBLIC_URL`).
+Les favoris remplacent les anciens « titres aimés » des Réglages : ils pèsent fort dans les suggestions « Pour vous » de chacun (recalculées après chaque ajout ou retrait). Les anciens titres aimés (ou `FAVORITE_SERIES` / `FAVORITE_MOVIES`) sont repris une fois dans les favoris du premier administrateur qui se connecte. Pour le lien « Regarder dans Jellyfin », renseignez au besoin l'**URL publique** de Jellyfin dans Réglages (ou `JELLYFIN_PUBLIC_URL`).
 
 ## Populaires en France
 
@@ -115,7 +115,7 @@ En haut des onglets Séries et Films, l'interrupteur **Pour vous / Populaires en
 
 ## Comment sont calculées les suggestions
 
-1. **Profil** : chaque titre vu reçoit un poids. Série : 1 + nombre d'épisodes vus / 8 (plafonné à +3). Film : 2 (+ revisionnages). Bonus de récence (jusqu'à +1 si vu dans les 30 derniers jours), +2 si favori. Les titres de `FAVORITE_*` pèsent 4, ceux présents seulement dans la bibliothèque 0,6. On garde les `MAX_SEEDS` plus lourds.
+1. **Profil** : chaque titre vu reçoit un poids. Série : 1 + nombre d'épisodes vus / 8 (plafonné à +3). Film : 2 (+ revisionnages). Bonus de récence (jusqu'à +1 si vu dans les 30 derniers jours), +2 si favori. Vos favoris (le cœur) pèsent 4, ceux présents seulement dans la bibliothèque 0,6. On garde les `MAX_SEEDS` plus lourds.
 2. **Candidats** : pour chaque graine, recommandations TMDB (poids plein) et titres similaires (×0,4), avec une décroissance selon le rang.
 3. **Score** : somme des contributions × (0,5 + note TMDB / 10). Un titre recommandé par plusieurs séries que vous aimez remonte donc en tête.
 4. **Filtrage** : on retire ce que vous possédez ou avez vu, ce que vous avez écarté, et les titres avec trop peu de votes.

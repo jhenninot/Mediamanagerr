@@ -53,7 +53,7 @@ export const config = {
     password: process.env.QBITTORRENT_PASSWORD || '',
   },
 
-  // Goûts déclarés à la main (titres séparés par des virgules), utiles au démarrage
+  // Anciens goûts déclarés (FAVORITE_SERIES / FAVORITE_MOVIES) : repris une fois dans les favoris d'un administrateur
   favorites: {
     tv: list(process.env.FAVORITE_SERIES),
     movie: list(process.env.FAVORITE_MOVIES),

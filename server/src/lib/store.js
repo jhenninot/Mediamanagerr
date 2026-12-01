@@ -92,5 +92,12 @@ export function setFavPrefs(userKey, patch) {
   return getFavPrefs(userKey);
 }
 
+/** Reprise unique des anciens « titres aimés » des Réglages */
+export const legacyFavoritesDone = () => !!load().legacyFavoritesMigrated;
+export function markLegacyFavoritesDone(by) {
+  load().legacyFavoritesMigrated = { by, at: new Date().toISOString() };
+  save();
+}
+
 /** Enregistre les modifications faites directement sur les entrées (alertes) */
 export const saveFavorites = () => save();

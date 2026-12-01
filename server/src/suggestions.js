@@ -7,6 +7,7 @@ import { radarr } from './services/radarr.js';
 import { sonarr } from './services/sonarr.js';
 import { getDismissed, getFavorites } from './lib/store.js';
 import { buildSeeds, scoreCandidates, formatItem } from './recommender.js';
+import { migrateLegacyFavorites } from './favorites.js';
 import { watchInfo } from './streaming.js';
 
 const cache = new TtlCache(config.cacheMinutes * 60 * 1000);
@@ -29,21 +30,6 @@ async function withTmdbIds(items, type) {
   return resolved.filter((i) => i.tmdbId);
 }
 
-async function declaredFavorites(type) {
-  const titles = config.favorites[type];
-  const out = [];
-  for (const title of titles) {
-    try {
-      const r = await tmdb.search(type, title);
-      const best = r.results?.[0];
-      if (best) out.push({ type, tmdbId: best.id, title: best.title || best.name });
-    } catch {
-      /* titre introuvable : ignoré */
-    }
-  }
-  return out;
-}
-
 async function genreMap(type) {
   try {
     const r = await tmdb.genres(type);
@@ -57,7 +43,8 @@ async function compute(type, user) {
   if (!isConfigured.tmdb()) throw new Error('Clé API TMDB manquante : un administrateur doit la renseigner dans Réglages');
   const warnings = [];
 
-  const [history, jfLibrary, arrLibrary, declared] = await Promise.all([
+  await migrateLegacyFavorites(user);
+  const [history, jfLibrary, arrLibrary] = await Promise.all([
     safe('Jellyfin (historique)', () => jellyfin.history(user.jellyfin), warnings),
     safe('Jellyfin (bibliothèque)', () => jellyfin.library(user.jellyfin), warnings),
     type === 'movie'
@@ -67,12 +54,11 @@ async function compute(type, user) {
       : isConfigured.sonarr()
         ? safe('Sonarr', () => sonarr.library(), warnings)
         : [],
-    declaredFavorites(type),
   ]);
-  // Les favoris de l'utilisateur comptent comme des goûts déclarés
-  for (const f of getFavorites(user.key)) {
-    if (f.type === type && !declared.some((d) => d.tmdbId === f.tmdbId)) declared.push({ type, tmdbId: f.tmdbId, title: f.title });
-  }
+  // Les favoris de l'utilisateur comptent comme des goûts déclarés (poids fort)
+  const declared = getFavorites(user.key)
+    .filter((f) => f.type === type)
+    .map((f) => ({ type, tmdbId: f.tmdbId, title: f.title }));
 
   const [historyR, jfLibR, arrLibR] = await Promise.all([
     withTmdbIds(history, type),

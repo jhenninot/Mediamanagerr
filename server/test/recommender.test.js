@@ -30,7 +30,7 @@ test('buildSeeds fusionne les sources sans additionner les doublons', () => {
   );
   assert.equal(seeds.length, 3);
   const sopranos = seeds.find((s) => s.tmdbId === 1398);
-  assert.deepEqual(sopranos.origins, ['vu', 'déclaré']);
+  assert.deepEqual(sopranos.origins, ['vu', 'mes favoris']);
   assert.equal(seeds.find((s) => s.tmdbId === 1438).weight, 4);
   assert.equal(seeds.find((s) => s.tmdbId === 999).weight, 0.6);
 });

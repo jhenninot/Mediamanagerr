@@ -183,7 +183,7 @@ const since = computed(() =>
       <div v-for="w in data.warnings" :key="w"><TriangleAlert /> {{ w }}</div>
     </div>
     <div v-if="showProfile && data" class="profile">
-      <p class="muted">Les suggestions sont calculées à partir de ces titres (le poids reflète ce que vous avez regardé, vos favoris et vos goûts déclarés) :</p>
+      <p class="muted">Les suggestions sont calculées à partir de ces titres (le poids reflète ce que vous avez regardé, vos favoris Jellyfin et vos favoris ♥ d'ici) :</p>
       <span v-for="p in data.profile" :key="p.tmdbId" class="chip" :title="p.origins.join(', ')">{{ p.title }} · {{ p.weight }}</span>
     </div>
 
