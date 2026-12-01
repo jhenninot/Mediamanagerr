@@ -25,6 +25,8 @@ export const config = {
     // URL d'origine : toujours essayée pour la connexion si le réglage enregistré ne répond pas
     envUrl: trimUrl(process.env.JELLYFIN_URL),
     apiKey: (process.env.JELLYFIN_API_KEY || '').trim(),
+    // Adresse utilisée par le navigateur pour ouvrir Jellyfin (« Regarder dans Jellyfin »)
+    publicUrl: trimUrl(process.env.JELLYFIN_PUBLIC_URL),
   },
   radarr: {
     url: trimUrl(process.env.RADARR_URL),

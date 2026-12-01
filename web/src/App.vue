@@ -1,8 +1,9 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import { api, session, resetStreaming, notice } from './api.js';
+import { ref, computed, onMounted, watch } from 'vue';
+import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites } from './api.js';
+import Favorites from './components/Favorites.vue';
 import Streaming from './components/Streaming.vue';
-import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut } from 'lucide-vue-next';
+import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut, Heart } from 'lucide-vue-next';
 import Login from './components/Login.vue';
 import Suggestions from './components/Suggestions.vue';
 import Library from './components/Library.vue';
@@ -21,7 +22,7 @@ const tabs = computed(() => [
 // ancien onglet « Téléchargements » → Activité
 const tab = ref(location.hash.slice(1).replace('downloads', 'activity') || 'tv');
 // pages hors barre d'onglets (menu utilisateur)
-const extraPages = ['streaming'];
+const extraPages = ['streaming', 'favorites'];
 const current = computed(() => (tabs.value.some((t) => t.key === tab.value) || extraPages.includes(tab.value) ? tab.value : 'tv'));
 const menuOpen = ref(false);
 function closeMenu(e) {
@@ -33,6 +34,12 @@ const select = (k) => {
   tab.value = k;
   history.replaceState(null, '', `#${k}`);
 };
+
+// favoris (cœurs, compteur du menu) chargés dès la connexion
+watch(
+  () => session.user?.id,
+  (id) => id && loadFavorites().catch(() => {}),
+);
 
 onMounted(async () => {
   window.addEventListener('hashchange', () => (tab.value = location.hash.slice(1) || 'tv'));
@@ -66,6 +73,7 @@ async function logout() {
   menuOpen.value = false;
   await api.logout().catch(() => {});
   resetStreaming();
+  resetFavorites();
   session.user = null;
 }
 </script>
@@ -82,9 +90,10 @@ async function logout() {
         </nav>
         <div class="user">
           <button class="ghost who" :class="{ open: menuOpen }" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
-            <span :title="session.user.isAdmin ? 'Administrateur Jellyfin' : ''">{{ session.user.name }}</span><Star v-if="session.user.isAdmin" class="star" /><ChevronDown class="after chev" />
+            <span :title="session.user.isAdmin ? 'Administrateur Jellyfin' : ''">{{ session.user.name }}</span><Star v-if="session.user.isAdmin" class="star" /><span v-if="favorites.alerts" class="alert-dot" title="Du nouveau dans vos favoris"></span><ChevronDown class="after chev" />
           </button>
           <div v-if="menuOpen" class="menu" role="menu">
+            <button role="menuitem" :class="{ active: current === 'favorites' }" @click="select('favorites')"><Heart />Mes favoris<span v-if="favorites.count" class="count" :class="{ hot: favorites.alerts }">{{ favorites.alerts ? `${favorites.alerts} nouveau${favorites.alerts > 1 ? 'x' : ''}` : favorites.count }}</span></button>
             <button role="menuitem" :class="{ active: current === 'streaming' }" @click="select('streaming')"><MonitorPlay />Mes abonnements</button>
             <button v-if="installPrompt" role="menuitem" @click="install(); menuOpen = false"><Smartphone />Installer l'appli</button>
             <button role="menuitem" @click="logout"><LogOut />Déconnexion</button>
@@ -101,8 +110,9 @@ async function logout() {
       <Activity v-if="current === 'activity'" />
       <Settings v-if="current === 'settings'" />
       <Streaming v-if="current === 'streaming'" />
+      <Favorites v-if="current === 'favorites'" />
     </main>
-    <Transition name="fade"><div v-if="notice.text" class="toast notice">{{ notice.text }}</div></Transition>
+    <Transition name="fade"><div v-if="notice.text" class="toast notice">{{ notice.text }}<button v-if="notice.action" class="toast-act" @click="notice.action.fn(); notice.text = ''">{{ notice.action.label }}</button></div></Transition>
     <!-- Barre d'onglets sur téléphone -->
     <nav class="tabbar">
       <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)">
@@ -129,7 +139,11 @@ nav button.active { background: var(--panel-2); color: var(--text); }
 .menu button:hover, .menu button.active { background: #33384a; }
 .menu .lucide { color: var(--muted); margin-right: 10px; }
 .tabbar { display: none; }
-.notice { z-index: 70; }
+.notice { z-index: 70; display: flex; align-items: center; gap: 14px; }
+.toast-act { background: transparent; color: var(--accent); font-weight: 700; padding: 2px 4px; }
+.count { margin-left: auto; padding-left: 12px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.count.hot { color: #ff5c8a; }
+.alert-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5c8a; margin-left: 6px; }
 @media (max-width: 720px) { .notice { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 .fade-enter-active, .fade-leave-active { transition: opacity .3s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }

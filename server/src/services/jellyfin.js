@@ -85,7 +85,7 @@ export const jellyfin = {
       Fields: 'ProviderIds',
       EnableImages: 'false',
     });
-    return (r.Items || []).map((i) => ({ type: i.Type === 'Movie' ? 'movie' : 'tv', title: i.Name, ids: ids(i) }));
+    return (r.Items || []).map((i) => ({ type: i.Type === 'Movie' ? 'movie' : 'tv', title: i.Name, ids: ids(i), jellyfinId: i.Id }));
   },
 
   /** Historique de l'utilisateur : films vus, séries regardées (nb d'épisodes vus), favoris */

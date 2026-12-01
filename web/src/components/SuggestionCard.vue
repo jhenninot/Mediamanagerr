@@ -4,6 +4,7 @@ import { session } from '../api.js';
 import { streamingUrl, onStreamingClick } from '../util.js';
 import { notify } from '../api.js';
 import { Star, Info, EyeOff, Play, Download } from 'lucide-vue-next';
+import FavButton from './FavButton.vue';
 
 const props = defineProps({ item: Object, target: String, mine: { type: Set, default: () => new Set() } });
 defineEmits(['add', 'dismiss', 'open']);
@@ -50,6 +51,7 @@ const brokenLogo = ref(new Set());
         <a v-if="avail.length" class="button watch" :href="streamingUrl(avail[0].name, item.title, watch.link)" target="_blank" rel="noopener noreferrer" :title="`Regarder sur ${avail[0].name}`" @click="onStreamingClick(item.title, avail[0].name, notify)"><Play />Regarder</a>
         <button v-if="session.permissions.canAdd" :class="avail.length ? 'ghost add-2' : 'primary'" @click="$emit('add')">+ {{ target }}</button>
         <span v-else class="spacer"></span>
+        <FavButton class="ghost" :type="item.type" :tmdb-id="item.tmdbId" />
         <button class="icon-only ghost" title="Voir la fiche" @click="$emit('open')"><Info /></button>
         <button class="icon-only ghost" title="Pas intéressé : ne plus proposer" @click="$emit('dismiss')"><EyeOff /></button>
       </div>
@@ -77,6 +79,8 @@ h3 .muted { font-weight: 400; font-size: 13px; }
 .actions .primary, .actions .spacer, .actions .watch { flex: 1; }
 .watch { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; padding: 7px 10px; background: var(--panel-2); color: var(--text); text-decoration: none; font-size: 13.5px; font-weight: 600; }
 .watch:hover { filter: brightness(1.2); }
+.actions .primary { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.actions .icon-only { padding-left: 7px; padding-right: 7px; }
 .add-2 { font-size: 13px; padding: 7px 8px; white-space: nowrap; }
 .avail { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 80px); display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 4px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: #000c; color: var(--text); }
 .avail.dl, .avail.other { background: #3a2f10e6; color: var(--accent); padding-left: 8px; }

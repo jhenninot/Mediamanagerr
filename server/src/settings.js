@@ -10,7 +10,7 @@ import { encrypt, decrypt } from './lib/crypto.js';
 // Champs éditables par section ; `secret` = jamais renvoyé au navigateur
 export const SCHEMA = {
   tmdb: { apiKey: { secret: true } },
-  jellyfin: { url: { url: true }, apiKey: { secret: true } },
+  jellyfin: { url: { url: true }, apiKey: { secret: true }, publicUrl: { url: true } },
   radarr: {
     url: { url: true },
     apiKey: { secret: true },

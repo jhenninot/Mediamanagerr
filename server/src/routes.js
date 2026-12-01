@@ -26,6 +26,7 @@ import { requireAuth, requireAdmin } from './auth.js';
 import { publicSettings, updateSettings } from './settings.js';
 import { streamingSettings, updateStreaming } from './streaming.js';
 import { popularHome, popularRow } from './popular.js';
+import { listFavorites, favoritesSummary, addToFavorites, removeFromFavorites, updateFavPrefs } from './favorites.js';
 
 export const api = Router();
 api.use(requireAuth);
@@ -109,6 +110,25 @@ api.get(
   '/popular/:type/:row',
   wrap(async (req, res) => res.json(await popularRow(checkType(req.params.type), req.params.row, Number(req.query.page) || 1, req.user))),
 );
+
+// ─── Favoris (propres à chaque utilisateur) ───
+
+api.get('/favorites', wrap(async (req, res) => res.json(await listFavorites(req.user))));
+api.get('/favorites/summary', wrap(async (req, res) => res.json(await favoritesSummary(req.user))));
+api.post(
+  '/favorites',
+  wrap(async (req, res) => {
+    const type = checkType(req.body?.type);
+    const id = Number(req.body?.tmdbId);
+    if (!Number.isInteger(id) || id <= 0) throw Object.assign(new Error('tmdbId invalide'), { status: 400 });
+    res.json({ ids: await addToFavorites(req.user, type, id) });
+  }),
+);
+api.delete(
+  '/favorites/:type/:id',
+  wrap(async (req, res) => res.json({ ids: removeFromFavorites(req.user, checkType(req.params.type), Number(req.params.id)) })),
+);
+api.put('/favorites/prefs', wrap(async (req, res) => res.json(updateFavPrefs(req.user, req.body))));
 
 // ─── Abonnements streaming (propres à chaque utilisateur) ───
 

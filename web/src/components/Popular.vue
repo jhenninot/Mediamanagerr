@@ -2,6 +2,7 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { api, session } from '../api.js';
 import PosterTile from './PosterTile.vue';
+import FavButton from './FavButton.vue';
 import { ChevronLeft, ChevronRight, Compass, TriangleAlert, X, Star, Plus, Info, Check } from 'lucide-vue-next';
 
 // Écran « Populaires en France » : rangées défilantes, Explorer et liste « Tout voir »
@@ -224,7 +225,7 @@ defineExpose({ reload: load, markOwned });
               <span v-if="avail(item, full.key)" class="pill" :class="avail(item, full.key).kind"><Check v-if="avail(item, full.key).kind === 'own'" /><img v-else-if="avail(item, full.key).logo" :src="avail(item, full.key).logo" alt="" />{{ avail(item, full.key).label }}</span>
             </div>
             <div class="acts">
-              <button class="icon-only ghost" title="Voir la fiche" @click="emit('open', item)"><Info /></button>
+              <FavButton class="ghost" :type="item.type" :tmdb-id="item.tmdbId" />
               <button v-if="session.permissions.canAdd && !item.owned" class="primary addbtn" :title="`Ajouter à ${target}`" @click="emit('add', item)"><Plus /><span class="lbl">{{ target }}</span></button>
             </div>
           </li>

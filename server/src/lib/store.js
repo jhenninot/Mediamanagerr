@@ -58,3 +58,39 @@ export function setStreaming(userKey, { providers, filter }) {
   save();
   return getStreaming(userKey);
 }
+
+// Favoris : titres mis de côté par l'utilisateur (sans ajout à Sonarr / Radarr)
+export function getFavorites(userKey) {
+  const u = userState(userKey);
+  u.favorites ??= [];
+  return u.favorites;
+}
+
+export function addFavorite(userKey, fav) {
+  const list = getFavorites(userKey);
+  if (!list.some((f) => f.type === fav.type && f.tmdbId === fav.tmdbId)) list.unshift(fav);
+  save();
+}
+
+export function removeFavorite(userKey, type, tmdbId) {
+  const u = userState(userKey);
+  const before = getFavorites(userKey).length;
+  u.favorites = u.favorites.filter((f) => !(f.type === type && f.tmdbId === tmdbId));
+  if (u.favorites.length !== before) save();
+}
+
+/** Préférences des favoris : retrait automatique des titres vus, dernière visite de la page (alertes) */
+export function getFavPrefs(userKey) {
+  const p = userState(userKey).favPrefs || {};
+  return { autoRemove: !!p.autoRemove, seenAt: p.seenAt || null };
+}
+
+export function setFavPrefs(userKey, patch) {
+  const u = userState(userKey);
+  u.favPrefs = { ...getFavPrefs(userKey), ...patch };
+  save();
+  return getFavPrefs(userKey);
+}
+
+/** Enregistre les modifications faites directement sur les entrées (alertes) */
+export const saveFavorites = () => save();

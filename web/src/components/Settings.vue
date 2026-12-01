@@ -12,6 +12,7 @@ const sections = [
     fields: [
       { key: 'url', label: 'URL', placeholder: 'http://192.168.1.10:8096' },
       { key: 'apiKey', label: 'Clé API (facultative)', secret: true, help: "Uniquement pour le test de connexion ; l'historique est lu avec le compte de chacun." },
+      { key: 'publicUrl', label: 'URL publique (facultative)', placeholder: 'https://jellyfin.mondomaine.fr', help: "Adresse ouverte par « Regarder dans Jellyfin » depuis vos favoris. Vide = l'URL ci-dessus." },
     ],
   },
   { key: 'tmdb', label: 'TMDB', help: 'Clé v3 ou jeton de lecture v4 : themoviedb.org → Paramètres → API.', fields: [{ key: 'apiKey', label: 'Clé API', secret: true }] },

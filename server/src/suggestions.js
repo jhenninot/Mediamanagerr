@@ -5,7 +5,7 @@ import { tmdb, resolveTmdbId, IMG } from './services/tmdb.js';
 import { jellyfin } from './services/jellyfin.js';
 import { radarr } from './services/radarr.js';
 import { sonarr } from './services/sonarr.js';
-import { getDismissed } from './lib/store.js';
+import { getDismissed, getFavorites } from './lib/store.js';
 import { buildSeeds, scoreCandidates, formatItem } from './recommender.js';
 import { watchInfo } from './streaming.js';
 
@@ -69,6 +69,10 @@ async function compute(type, user) {
         : [],
     declaredFavorites(type),
   ]);
+  // Les favoris de l'utilisateur comptent comme des goûts déclarés
+  for (const f of getFavorites(user.key)) {
+    if (f.type === type && !declared.some((d) => d.tmdbId === f.tmdbId)) declared.push({ type, tmdbId: f.tmdbId, title: f.title });
+  }
 
   const [historyR, jfLibR, arrLibR] = await Promise.all([
     withTmdbIds(history, type),
@@ -149,15 +153,14 @@ export function dropFromCache(user, type, tmdbId, { allUsers = false } = {}) {
   }
 }
 
-// ─── Titres déjà possédés ou vus (pour l'écran « Populaires ») ───
+// ─── Titres déjà possédés ou vus (écran « Populaires », favoris) ───
 
 const ownedCache = new TtlCache(10 * 60 * 1000);
 
-/** Map tmdbId → libellé (« Dans Radarr », « Dans Jellyfin », « Déjà vu ») pour un utilisateur */
-export function ownedMap(type, user) {
+/** Map tmdbId → { seen, jellyfinId, arr } pour un utilisateur (mis en cache 10 min) */
+export function ownership(type, user) {
   return ownedCache.wrap(`${user.key}:${type}`, async () => {
     const warnings = [];
-    const arrName = type === 'movie' ? 'Radarr' : 'Sonarr';
     const [history, jfLibrary, arrLibrary] = await Promise.all([
       safe('Jellyfin (historique)', () => jellyfin.history(user.jellyfin), warnings),
       safe('Jellyfin (bibliothèque)', () => jellyfin.library(user.jellyfin), warnings),
@@ -167,10 +170,26 @@ export function ownedMap(type, user) {
     ]);
     const [h, jf, arr] = await Promise.all([withTmdbIds(history, type), withTmdbIds(jfLibrary, type), withTmdbIds(arrLibrary, type)]);
     const map = new Map();
-    for (const i of h) map.set(i.tmdbId, 'Déjà vu');
-    for (const i of jf) map.set(i.tmdbId, 'Dans Jellyfin');
-    for (const i of arr) map.set(i.tmdbId, `Dans ${arrName}`);
+    const at = (id) => map.get(id) || map.set(id, { seen: false, jellyfinId: null, arr: null }).get(id);
+    // film : vraiment lu (pas un simple favori Jellyfin) ; série : au moins 3 épisodes regardés
+    for (const i of h) if (type === 'movie' ? i.episodes === undefined : i.episodes >= 3) at(i.tmdbId).seen = true;
+    for (const i of jf) at(i.tmdbId).jellyfinId = i.jellyfinId || true;
+    for (const i of arr) {
+      at(i.tmdbId).arr = { link: i.link, monitored: i.monitored, hasFile: i.hasFile, episodeFileCount: i.episodeFileCount, episodeCount: i.episodeCount };
+    }
     return map;
   });
+}
+
+/** Map tmdbId → libellé (« Dans Radarr », « Dans Jellyfin », « Déjà vu ») */
+export async function ownedMap(type, user) {
+  const arrName = type === 'movie' ? 'Radarr' : 'Sonarr';
+  const out = new Map();
+  for (const [id, o] of await ownership(type, user)) {
+    if (o.arr) out.set(id, `Dans ${arrName}`);
+    else if (o.jellyfinId) out.set(id, 'Dans Jellyfin');
+    else if (o.seen) out.set(id, 'Déjà vu');
+  }
+  return out;
 }
 export const invalidateOwned = () => ownedCache.clear();

@@ -4,12 +4,53 @@ import { reactive } from 'vue';
 export const session = reactive({ user: null, permissions: {}, checked: false });
 
 /** Message bref affiché en bas de l'écran, depuis n'importe quel écran */
-export const notice = reactive({ text: '' });
+export const notice = reactive({ text: '', action: null });
 let noticeTimer;
-export function notify(text, ms = 4500) {
+/** action facultative : { label, fn } (ex. « Annuler ») */
+export function notify(text, ms = 4500, action = null) {
   notice.text = text;
+  notice.action = action;
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => (notice.text = ''), ms);
+  noticeTimer = setTimeout(() => {
+    notice.text = '';
+    notice.action = null;
+  }, ms);
+}
+
+/** Favoris de l'utilisateur connecté : identifiants (cœurs), nombre, alertes « nouveau sur vos services » */
+export const favorites = reactive({ loaded: false, movie: [], tv: [], count: 0, alerts: 0 });
+export const isFavorite = (type, tmdbId) => !!favorites[type]?.includes(tmdbId);
+function setFavIds(ids) {
+  favorites.movie = ids.movie || [];
+  favorites.tv = ids.tv || [];
+  favorites.count = favorites.movie.length + favorites.tv.length;
+}
+export async function loadFavorites() {
+  const r = await api.favoritesSummary();
+  setFavIds(r.ids);
+  favorites.alerts = r.alerts;
+  favorites.loaded = true;
+  return r;
+}
+export function resetFavorites() {
+  Object.assign(favorites, { loaded: false, movie: [], tv: [], count: 0, alerts: 0 });
+}
+/** Ajoute ou retire un favori (mise à jour immédiate, annulation possible) */
+export async function toggleFavorite(type, tmdbId, { undo = true } = {}) {
+  const was = isFavorite(type, tmdbId);
+  const before = { movie: [...favorites.movie], tv: [...favorites.tv] };
+  setFavIds({ ...before, [type]: was ? before[type].filter((i) => i !== tmdbId) : [tmdbId, ...before[type]] });
+  try {
+    const r = was ? await api.removeFavorite(type, tmdbId) : await api.addFavorite(type, tmdbId);
+    setFavIds(r.ids);
+    const again = undo ? { label: 'Annuler', fn: () => toggleFavorite(type, tmdbId, { undo: false }) } : null;
+    notify(was ? 'Retiré de vos favoris' : 'Ajouté à vos favoris', 4500, again);
+    return !was;
+  } catch (e) {
+    setFavIds(before);
+    notify(`Favoris : ${e.message}`);
+    return was;
+  }
 }
 
 /** Abonnements streaming de l'utilisateur connecté (clés des services cochés, filtre des suggestions) */
@@ -72,6 +113,11 @@ export const api = {
   arrOptions: (service) => call('GET', `/admin/arr-options/${service}`),
   status: () => call('GET', '/status'),
   suggestions: (type, refresh) => call('GET', `/suggestions/${type}${refresh ? '?refresh=1' : ''}`),
+  favorites: () => call('GET', '/favorites'),
+  favoritesSummary: () => call('GET', '/favorites/summary'),
+  addFavorite: (type, tmdbId) => call('POST', '/favorites', { type, tmdbId }),
+  removeFavorite: (type, tmdbId) => call('DELETE', `/favorites/${type}/${tmdbId}`),
+  favoritePrefs: (patch) => call('PUT', '/favorites/prefs', patch),
   popular: (type) => call('GET', `/popular/${type}`),
   popularRow: (type, row, page = 1) => call('GET', `/popular/${type}/${encodeURIComponent(row)}?page=${page}`),
   details: (type, id) => call('GET', `/details/${type}/${id}`),

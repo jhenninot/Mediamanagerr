@@ -93,6 +93,17 @@ Les URL doivent être joignables **depuis le conteneur** : utilisez les IP local
 
 Le volume `mediamanagerr-data` (monté sur `/data`) contient les réglages (chiffrés), les sessions et les titres écartés : sauvegardez-le.
 
+## Favoris
+
+Chaque utilisateur peut mettre un titre de côté avec le **cœur** (cartes « Pour vous », rangées « Populaires », fiche détaillée), sans l'ajouter à Sonarr / Radarr. La page **Mes favoris** (menu utilisateur) :
+
+- filtre par type et par disponibilité (sur mes services, dans Jellyfin, dans Sonarr / Radarr, à télécharger, vus) et trie par ajout, note, sortie ou titre ;
+- propose le meilleur moyen de regarder : **Regarder sur Netflix** (ou autre abonnement), **Regarder dans Jellyfin**, ou **+ Sonarr / Radarr** (avec la recherche interactive) ;
+- signale **Nouveau sur …** quand un favori arrive sur l'un de vos services (point rose sur le menu) ;
+- peut retirer automatiquement les titres vus dans Jellyfin.
+
+Les favoris comptent aussi comme des goûts déclarés pour les suggestions « Pour vous ». Pour le lien « Regarder dans Jellyfin », renseignez au besoin l'**URL publique** de Jellyfin dans Réglages (ou `JELLYFIN_PUBLIC_URL`).
+
 ## Populaires en France
 
 En haut des onglets Séries et Films, l'interrupteur **Pour vous / Populaires en France** affiche ce qui marche en France, sans lien avec vos goûts (données TMDB, région `REGION`) :

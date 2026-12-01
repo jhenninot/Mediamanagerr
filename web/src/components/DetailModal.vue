@@ -6,6 +6,7 @@ import { notify } from '../api.js';
 
 const origin = location.origin; // YouTube exige l'origine de la page (sinon erreur 153)
 import { X, ArrowLeft, TriangleAlert, Star, Lightbulb, ExternalLink, Play, EyeOff, Check } from 'lucide-vue-next';
+import FavButton from './FavButton.vue';
 
 const props = defineProps({
   type: String,
@@ -131,6 +132,7 @@ function playTrailer() {
             <div class="actions">
               <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir dans {{ target }}</a>
               <button v-else-if="session.permissions.canAdd" class="btn primary" @click="add">+ Ajouter à {{ target }}</button>
+              <FavButton class="btn" :type="type" :tmdb-id="current.tmdbId" label />
               <button v-if="d.trailer" class="btn" @click="playTrailer"><Play />Bande-annonce</button>
               <a class="btn" :href="d.links.tmdb" target="_blank" rel="noopener"><ExternalLink />TMDB</a>
               <a v-if="d.links.imdb" class="btn" :href="d.links.imdb" target="_blank" rel="noopener"><ExternalLink />IMDb</a>
