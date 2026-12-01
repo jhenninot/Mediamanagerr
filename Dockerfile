@@ -13,7 +13,7 @@ ENV NODE_ENV=production \
     DATA_DIR=/data
 WORKDIR /app
 # ffmpeg pour « Optimiser l'espace » + pilotes VAAPI (Intel Quick Sync, AMD) pour la conversion par le GPU
-RUN apk add --no-cache ffmpeg mesa-va-gallium \
+RUN apk add --no-cache ffmpeg mesa-va-gallium libva-utils \
     && if [ "$(apk --print-arch)" = "x86_64" ]; then apk add --no-cache intel-media-driver libva-intel-driver; fi
 COPY server/package*.json ./
 RUN (npm ci --omit=dev || npm install --omit=dev) && npm cache clean --force

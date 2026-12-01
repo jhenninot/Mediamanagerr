@@ -377,7 +377,7 @@ const encoderSub = computed(() => {
   if (!e) return '';
   if (e.error) return e.error;
   if (e.vaapi && encoderText.value !== 'Processeur' && encoderText.value !== 'NVIDIA NVENC') return `${e.vaapi.device} · ${e.vaapi.codecs.map((c) => CODEC_LABEL[c]).join(', ')}`;
-  return e.vaapi || e.nvenc ? 'GPU détecté mais non utilisé (Réglages)' : 'aucun GPU détecté · conversion plus lente';
+  return e.vaapi || e.nvenc ? 'GPU détecté mais non utilisé (Réglages)' : e.gpuError ? `GPU non utilisable : ${e.gpuError}` : 'aucun GPU détecté · conversion plus lente';
 });
 
 const tags = (it) => {

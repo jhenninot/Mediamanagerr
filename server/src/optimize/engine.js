@@ -87,11 +87,19 @@ function gpuVendor(node) {
 
 const testInput = ['-hide_banner', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:d=0.2'];
 
+let lastTryError = '';
 async function tryEncode(args) {
   try {
     await run(FFMPEG, [...args, '-frames:v', '3', '-f', 'null', '-'], 20000);
     return true;
-  } catch {
+  } catch (e) {
+    lastTryError = String(e.stderr || e.message || '')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .slice(-2)
+      .join(' ')
+      .slice(0, 300);
     return false;
   }
 }
@@ -99,7 +107,7 @@ async function tryEncode(args) {
 /** Teste réellement chaque encodeur matériel (un /dev/dri présent ne suffit pas : pilote, droits…) */
 export async function detectEncoders(force = false) {
   if (detected && !force) return detected;
-  const res = { ffmpeg: null, vaapi: null, nvenc: null, cpu: [], tonemapCpu: false, error: null };
+  const res = { ffmpeg: null, vaapi: null, nvenc: null, cpu: [], tonemapCpu: false, error: null, gpuNodes: [], gpuError: null };
   try {
     const v = await run(FFMPEG, ['-hide_banner', '-version']);
     res.ffmpeg = v.split('\n')[0].replace(/^ffmpeg version\s*/, '').split(' ')[0];
@@ -114,17 +122,30 @@ export async function detectEncoders(force = false) {
 
   // VAAPI (Intel / AMD) : on essaie chaque nœud de rendu (ex. renderD129 dans un LXC)
   const nodes = config.optimize.device ? [config.optimize.device] : renderNodes();
+  res.gpuNodes = nodes;
+  if (!nodes.length) res.gpuError = 'aucun /dev/dri/renderD* dans le conteneur (ajoutez devices: /dev/dri:/dev/dri)';
   for (const node of nodes) {
+    try {
+      fs.accessSync(node, fs.constants.R_OK | fs.constants.W_OK);
+    } catch {
+      res.gpuError = `${node} : accès refusé (ajoutez group_add avec le groupe du périphérique, ou user: "0:0")`;
+      continue;
+    }
     const codecs = [];
     for (const c of ['hevc', 'h264', 'av1']) {
       if (!encList.includes(`${c}_vaapi`)) continue;
       const ok = await tryEncode(['-vaapi_device', node, ...testInput, '-vf', 'format=nv12,hwupload', '-c:v', `${c}_vaapi`]);
       if (ok) codecs.push(c);
     }
-    if (codecs.length) {
+    if (!codecs.length) {
+      res.gpuError = `${node}${gpuVendor(node) ? ` (${gpuVendor(node)})` : ''} : encodage VAAPI impossible — ${lastTryError || 'erreur inconnue'}`;
+      continue;
+    }
+    {
       const tenBit = await tryEncode(['-vaapi_device', node, ...testInput, '-vf', 'format=p010,hwupload', '-c:v', 'hevc_vaapi', '-profile:v', 'main10']);
       const tonemap = /tonemap_vaapi/.test(filters);
       res.vaapi = { device: node, vendor: gpuVendor(node), codecs, tenBit, tonemap };
+      res.gpuError = null;
       break;
     }
   }

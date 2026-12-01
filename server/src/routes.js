@@ -354,6 +354,7 @@ async function optimizeCheck() {
   if (e.error) throw new Error(e.error);
   const parts = [`ffmpeg ${e.ffmpeg}`, encoderLabel(e)];
   const problems = [];
+  if (!e.vaapi && !e.nvenc && e.gpuError) parts.push(`GPU non utilisable : ${e.gpuError}`);
   for (const svc of ['radarr', 'sonarr']) {
     if (!isConfigured[svc]()) continue;
     const roots = await (svc === 'radarr' ? radarr : sonarr).options().then((o) => o.rootFolders.map((r) => r.path)).catch(() => []);
