@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue';
 import { api } from '../api.js';
+import { TriangleAlert, CircleCheck } from 'lucide-vue-next';
 
 // Description des formulaires (les clés correspondent au SCHEMA du serveur)
 const sections = [
@@ -142,7 +143,7 @@ async function save(section, clearSecret) {
   <section>
     <h1>Réglages</h1>
     <p class="muted intro">Réservé aux administrateurs Jellyfin. Les clés API sont chiffrées sur le serveur et ne sont jamais réaffichées : laissez le champ vide pour garder la valeur actuelle.</p>
-    <p v-if="error" class="error">⚠ {{ error }}</p>
+    <p v-if="error" class="error"><TriangleAlert /> {{ error }}</p>
     <div v-if="!current && !error" class="spinner"></div>
 
     <form v-for="s in sections" v-show="current" :key="s.key" class="card" @submit.prevent="save(s)">
@@ -194,7 +195,7 @@ async function save(section, clearSecret) {
         </template>
       </div>
       <div class="actions">
-        <span class="small">{{ messages[s.key] }}</span>
+        <span v-if="messages[s.key]" class="small"><TriangleAlert v-if="messages[s.key].startsWith('⚠')" class="warnc" /><CircleCheck v-else class="okc" /> {{ messages[s.key].replace(/^(⚠|✔) /, '') }}</span>
         <button class="primary" :disabled="saving === s.key">{{ saving === s.key ? 'Test…' : 'Enregistrer et tester' }}</button>
       </div>
     </form>
@@ -221,4 +222,6 @@ textarea { font: inherit; color: var(--text); background: var(--panel-2); border
 .dot.ok { background: var(--ok); }
 .dot.err { background: var(--err); }
 .dot.off { background: #555b6b; }
+.okc { color: var(--ok); }
+.warnc { color: #ffb36b; }
 </style>

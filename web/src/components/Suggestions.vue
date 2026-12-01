@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import SuggestionCard from './SuggestionCard.vue';
 import AddDialog from './AddDialog.vue';
 import DetailModal from './DetailModal.vue';
+import { RefreshCw, TriangleAlert } from 'lucide-vue-next';
 
 const props = defineProps({ type: { type: String, required: true } });
 const isTv = computed(() => props.type === 'tv');
@@ -110,7 +111,7 @@ const since = computed(() =>
           <option value="rating">Note</option>
           <option value="year">Plus récents</option>
         </select>
-        <button :disabled="loading" @click="load(true)" title="Recalculer à partir de vos dernières données">↻ Actualiser</button>
+        <button :disabled="loading" @click="load(true)" title="Recalculer à partir de vos dernières données"><RefreshCw />Actualiser</button>
       </div>
     </div>
 
@@ -121,7 +122,7 @@ const since = computed(() =>
       <a href="#" @click.prevent="resetDismissed">Réafficher les titres écartés</a>
     </div>
     <div v-if="data?.warnings?.length" class="warnings">
-      <div v-for="w in data.warnings" :key="w">⚠ {{ w }}</div>
+      <div v-for="w in data.warnings" :key="w"><TriangleAlert /> {{ w }}</div>
     </div>
     <div v-if="showProfile && data" class="profile">
       <p class="muted">Les suggestions sont calculées à partir de ces titres (le poids reflète ce que vous avez regardé, vos favoris et vos goûts déclarés) :</p>
@@ -129,7 +130,7 @@ const since = computed(() =>
     </div>
 
     <div v-if="loading && !data" class="spinner"></div>
-    <p v-else-if="error" class="error">⚠ {{ error }} — un administrateur peut vérifier l'onglet Réglages.</p>
+    <p v-else-if="error" class="error"><TriangleAlert /> {{ error }} — un administrateur peut vérifier l'onglet Réglages.</p>
     <p v-else-if="data && !items.length" class="muted">Aucune suggestion avec ces filtres.</p>
 
     <div class="grid" :class="{ dim: loading }">
@@ -156,7 +157,7 @@ const since = computed(() =>
       @dismiss="dismiss"
     />
     <AddDialog v-if="adding" :type="type" :item="adding" :target="target" @close="adding = null" @added="(r) => onAdded(adding, r)" />
-    <Transition name="fade"><div v-if="toast" class="toast">{{ toast }}</div></Transition>
+    <Transition name="fade"><div v-if="toast" class="toast"><TriangleAlert v-if="toast.startsWith('⚠')" />{{ toast.replace(/^⚠ /, '') }}</div></Transition>
   </section>
 </template>
 

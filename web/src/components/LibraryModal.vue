@@ -3,7 +3,9 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { api, session } from '../api.js';
 import { formatBytes, relDate, shortDate, duration, pad2 } from '../util.js';
 import DetailModal from './DetailModal.vue';
+import { historyIcon } from '../icons.js';
 import InteractiveSearch from './InteractiveSearch.vue';
+import { X, TriangleAlert, Search, ListFilter, RefreshCw, Info, ExternalLink, Trash2, ChevronUp, ChevronDown, FileVideo, Eye } from 'lucide-vue-next';
 
 const props = defineProps({ type: String, id: Number });
 const emit = defineEmits(['close', 'changed', 'deleted']);
@@ -126,8 +128,8 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
 <template>
   <div class="backdrop" @click.self="emit('close')">
     <div class="modal" role="dialog" aria-modal="true">
-      <button class="close" title="Fermer (Échap)" @click="emit('close')">✕</button>
-      <div v-if="error" class="pad error">⚠ {{ error }}</div>
+      <button class="icon-only close" title="Fermer (Échap)" @click="emit('close')"><X /></button>
+      <div v-if="error" class="pad error"><TriangleAlert /> {{ error }}</div>
       <div v-else-if="!d" class="spinner"></div>
 
       <template v-else>
@@ -147,18 +149,18 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
             <div class="actions">
               <template v-if="canManage">
                 <button v-if="isTv" class="primary" :disabled="isBusy('search') || !missingCount" @click="searchAll">
-                  🔍 {{ missingCount ? `Rechercher les ${missingCount} manquants` : 'Rien à rechercher' }}
+                  <Search />{{ missingCount ? `Rechercher les ${missingCount} manquants` : 'Rien à rechercher' }}
                 </button>
-                <button v-else class="primary" :disabled="isBusy('search')" @click="searchAll">🔍 {{ d.hasFile ? 'Rechercher une meilleure version' : 'Rechercher le film' }}</button>
-                <button title="Choisir soi-même la release parmi les résultats des indexeurs" @click="interactive = {}">👤 Recherche interactive</button>
-                <button :disabled="isBusy('refresh')" @click="refresh">↻ Actualiser</button>
+                <button v-else class="primary" :disabled="isBusy('search')" @click="searchAll"><Search />{{ d.hasFile ? 'Rechercher une meilleure version' : 'Rechercher le film' }}</button>
+                <button title="Choisir soi-même la release parmi les résultats des indexeurs" @click="interactive = {}"><ListFilter />Recherche interactive</button>
+                <button :disabled="isBusy('refresh')" @click="refresh"><RefreshCw />Actualiser</button>
                 <button :disabled="isBusy('monitored')" @click="setMonitored(!d.monitored)">
                   <span class="dot" :class="{ on: d.monitored }"></span>{{ d.monitored ? (isTv ? 'Surveillée' : 'Surveillé') : isTv ? 'Non surveillée' : 'Non surveillé' }}
                 </button>
               </template>
-              <button v-if="d.tmdbId" @click="showFiche = true">ℹ Fiche</button>
-              <a v-if="d.link" class="btnlink" :href="d.link" target="_blank" rel="noopener">Ouvrir dans {{ target }} ↗</a>
-              <button v-if="isAdmin" class="btn-danger" @click="confirmDelete = true">🗑 Supprimer</button>
+              <button v-if="d.tmdbId" @click="showFiche = true"><Info />Fiche</button>
+              <a v-if="d.link" class="btnlink" :href="d.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir dans {{ target }}</a>
+              <button v-if="isAdmin" class="btn-danger" @click="confirmDelete = true"><Trash2 />Supprimer</button>
             </div>
           </div>
         </div>
@@ -181,11 +183,11 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
                     :title="s.monitored ? 'Ne plus surveiller la saison' : 'Surveiller la saison'"
                     @click="setSeason(s, !s.monitored)"
                   ></button>
-                  <button class="sname" @click="toggleSeason(s.number)">{{ s.name }} {{ open.has(s.number) ? '▴' : '▾' }}</button>
+                  <button class="sname" @click="toggleSeason(s.number)">{{ s.name }} <ChevronUp v-if="open.has(s.number)" class="after" /><ChevronDown v-else class="after" /></button>
                   <div class="progress"><i :style="{ width: `${pct(s)}%`, background: seasonColor(s) }"></i></div>
                   <span class="muted small nowrap">{{ s.episodeFileCount }}/{{ s.episodeCount || s.totalEpisodeCount }}<template v-if="s.sizeOnDisk"> · {{ formatBytes(s.sizeOnDisk) }}</template></span>
-                  <button v-if="canManage" class="ghost small" :disabled="isBusy(`ss-${s.number}`)" title="Rechercher la saison" @click="searchSeason(s)">🔍</button>
-                  <button v-if="canManage" class="ghost small" title="Recherche interactive de la saison" @click="interactive = { seasonNumber: s.number }">👤</button>
+                  <button v-if="canManage" class="icon-only ghost small" :disabled="isBusy(`ss-${s.number}`)" title="Rechercher la saison" @click="searchSeason(s)"><Search /></button>
+                  <button v-if="canManage" class="icon-only ghost small" title="Recherche interactive de la saison" @click="interactive = { seasonNumber: s.number }"><ListFilter /></button>
                 </div>
                 <div v-if="open.has(s.number)" class="eps">
                   <div v-for="e in s.episodes" :key="e.id" class="ep">
@@ -194,8 +196,8 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
                     <span class="etitle">{{ e.title || '—' }}</span>
                     <span class="state" :class="e.state.kind">{{ e.state.label }}</span>
                     <span class="muted small date">{{ e.airDate ? (Date.parse(e.airDate) > Date.now() ? `le ${shortDate(e.airDate)}` : `diffusé le ${shortDate(e.airDate)}`) : '' }}</span>
-                    <button v-if="canManage" class="ghost small" :disabled="isBusy(`es-${e.id}`)" title="Rechercher l'épisode" @click="searchEpisode(s, e)">🔍</button>
-                    <button v-if="canManage" class="ghost small" title="Recherche interactive de l'épisode" @click="interactive = { episodeId: e.id, episodeLabel: `${s.number}×${pad2(e.number)} · ${e.title || ''}` }">👤</button>
+                    <button v-if="canManage" class="icon-only ghost small" :disabled="isBusy(`es-${e.id}`)" title="Rechercher l'épisode" @click="searchEpisode(s, e)"><Search /></button>
+                    <button v-if="canManage" class="icon-only ghost small" title="Recherche interactive de l'épisode" @click="interactive = { episodeId: e.id, episodeLabel: `${s.number}×${pad2(e.number)} · ${e.title || ''}` }"><ListFilter /></button>
                   </div>
                   <p v-if="!s.episodes.length" class="muted small pad-s">Aucun épisode connu.</p>
                 </div>
@@ -205,7 +207,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
             <!-- Films : fichier -->
             <template v-if="tab === 'main' && !isTv">
               <div v-if="d.file" class="file">
-                <div class="fname">📄 {{ d.file.path }}</div>
+                <div class="fname"><FileVideo /> {{ d.file.path }}</div>
                 <dl>
                   <dt>Qualité</dt><dd><span class="state ok">{{ d.file.quality }}</span></dd>
                   <dt>Taille</dt><dd>{{ formatBytes(d.file.size) }}</dd>
@@ -226,7 +228,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
             <!-- Historique -->
             <template v-if="tab === 'history'">
               <div v-for="(h, i) in d.history" :key="i" class="hist">
-                <span class="hicon">{{ h.icon }}</span>
+                <component :is="historyIcon(h.kind)" class="hicon" />
                 <div>
                   <div>{{ h.label }}<span v-if="h.quality" class="muted"> · {{ h.quality }}</span></div>
                   <small class="muted">{{ relDate(h.date) }} · {{ h.source }}</small>
@@ -263,7 +265,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
             <template v-if="isTv && d.jellyfin">
               <h3>Dans Jellyfin</h3>
               <p class="small">
-                <template v-if="d.jellyfin.episodes">✔ Vous avez vu <b>{{ d.jellyfin.episodes }}</b> épisode{{ d.jellyfin.episodes > 1 ? 's' : '' }}<template v-if="d.jellyfin.lastPlayed"> · dernier {{ relDate(d.jellyfin.lastPlayed) }}</template></template>
+                <template v-if="d.jellyfin.episodes"><Eye /> Vous avez vu <b>{{ d.jellyfin.episodes }}</b> épisode{{ d.jellyfin.episodes > 1 ? 's' : '' }}<template v-if="d.jellyfin.lastPlayed"> · dernier {{ relDate(d.jellyfin.lastPlayed) }}</template></template>
                 <template v-else>Pas encore regardée</template>
               </p>
             </template>
@@ -271,7 +273,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
             <template v-if="d.history.length">
               <h3>Dernières activités</h3>
               <div v-for="(h, i) in d.history.slice(0, 3)" :key="i" class="hist compact">
-                <span class="hicon">{{ h.icon }}</span>
+                <component :is="historyIcon(h.kind)" class="hicon" />
                 <div>{{ h.label }}<small class="muted">{{ relDate(h.date) }}</small></div>
               </div>
             </template>
@@ -304,7 +306,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
       @close="interactive = null"
       @grabbed="onGrabbed"
     />
-    <Transition name="fade"><div v-if="toast" class="toast">{{ toast }}</div></Transition>
+    <Transition name="fade"><div v-if="toast" class="toast"><TriangleAlert v-if="toast.startsWith('⚠')" />{{ toast.replace(/^⚠ /, '') }}</div></Transition>
   </div>
 </template>
 
@@ -331,10 +333,10 @@ h1 span { font-weight: 400; color: var(--muted); font-size: 19px; }
 .tabs button.active { color: var(--text); border-color: var(--accent); }
 .body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; padding: 18px 26px 26px; }
 .season { background: var(--panel-2); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
-.sh { display: grid; grid-template-columns: 34px auto 1fr auto auto; gap: 12px; align-items: center; padding: 9px 12px; }
+.sh { display: grid; grid-template-columns: 34px auto 1fr auto auto auto; gap: 8px 12px; align-items: center; padding: 9px 12px; }
 .sname { background: none; padding: 0; font-weight: 700; text-align: left; white-space: nowrap; }
 .eps { border-top: 1px solid #30343f; }
-.ep { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto 150px 34px; gap: 10px; align-items: center; padding: 6px 12px; border-top: 1px solid #2b2f3a; font-size: 13px; }
+.ep { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto 150px 30px 30px; gap: 10px; align-items: center; padding: 6px 12px; border-top: 1px solid #2b2f3a; font-size: 13px; }
 .ep:first-child { border-top: 0; }
 .etitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { font-variant-numeric: tabular-nums; }
@@ -380,7 +382,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
   .side { margin-top: 16px; }
   .sh { grid-template-columns: 34px auto 1fr auto; }
   .sh .progress { display: none; }
-  .ep { grid-template-columns: 34px 40px minmax(0, 1fr) auto 30px; }
+  .ep { grid-template-columns: 34px 40px minmax(0, 1fr) auto 28px 28px; }
   .ep .date { display: none; }
 }
 </style>

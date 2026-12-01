@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { api, session } from '../api.js';
+import { X, ArrowLeft, TriangleAlert, Star, Lightbulb, ExternalLink, Play, EyeOff, Check } from 'lucide-vue-next';
 
 const props = defineProps({
   type: String,
@@ -90,10 +91,10 @@ function playTrailer() {
 <template>
   <div class="backdrop" @click.self="emit('close')">
     <div ref="scroller" class="modal" role="dialog" aria-modal="true">
-      <button class="close" title="Fermer (Échap)" @click="emit('close')">✕</button>
-      <button v-if="stack.length > 1" class="back" title="Retour" @click="back">←</button>
+      <button class="icon-only close" title="Fermer (Échap)" @click="emit('close')"><X /></button>
+      <button v-if="stack.length > 1" class="icon-only back" title="Retour" @click="back"><ArrowLeft /></button>
 
-      <div v-if="error" class="pad error">⚠ {{ error }}</div>
+      <div v-if="error" class="pad error"><TriangleAlert /> {{ error }}</div>
       <div v-else-if="!d" class="spinner"></div>
 
       <template v-else>
@@ -113,23 +114,23 @@ function playTrailer() {
             </div>
             <p v-if="d.tagline" class="tagline">« {{ d.tagline }} »</p>
             <div class="meta">
-              <span v-if="d.rating" class="rating">★ {{ String(d.rating).replace('.', ',') }}</span>
+              <span v-if="d.rating" class="rating"><Star class="fill" /> {{ String(d.rating).replace('.', ',') }}</span>
               <span v-if="d.votes" class="muted">{{ fmt(d.votes) }} votes</span>
               <span v-if="d.seasonCount">· {{ d.seasonCount }} saison{{ d.seasonCount > 1 ? 's' : '' }} · {{ d.episodeCount }} épisodes</span>
               <span v-if="duration">· {{ duration }}</span>
               <span v-for="g in d.genres" :key="g" class="chip">{{ g }}</span>
             </div>
             <div v-if="current.because?.length" class="why">
-              💡 Suggéré parce que vous avez aimé
+              <Lightbulb /> Suggéré parce que vous avez aimé
               <template v-for="(t, i) in current.because" :key="t"><b>{{ t }}</b>{{ i < current.because.length - 2 ? ', ' : i === current.because.length - 2 ? ' et ' : '' }}</template>
             </div>
             <div class="actions">
-              <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener">Ouvrir dans {{ target }} ↗</a>
+              <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir dans {{ target }}</a>
               <button v-else-if="session.permissions.canAdd" class="btn primary" @click="add">+ Ajouter à {{ target }}</button>
-              <button v-if="d.trailer" class="btn" @click="playTrailer">▶ Bande-annonce</button>
-              <a class="btn" :href="d.links.tmdb" target="_blank" rel="noopener">TMDB ↗</a>
-              <a v-if="d.links.imdb" class="btn" :href="d.links.imdb" target="_blank" rel="noopener">IMDb ↗</a>
-              <button class="btn ghost" title="Ne plus proposer ce titre" @click="dismiss">✕ Pas intéressé</button>
+              <button v-if="d.trailer" class="btn" @click="playTrailer"><Play />Bande-annonce</button>
+              <a class="btn" :href="d.links.tmdb" target="_blank" rel="noopener"><ExternalLink />TMDB</a>
+              <a v-if="d.links.imdb" class="btn" :href="d.links.imdb" target="_blank" rel="noopener"><ExternalLink />IMDb</a>
+              <button class="btn ghost" title="Ne plus proposer ce titre" @click="dismiss"><EyeOff />Pas intéressé</button>
             </div>
           </div>
         </div>
@@ -162,7 +163,7 @@ function playTrailer() {
                   allowfullscreen
                 ></iframe>
                 <button v-else class="thumb" :style="{ backgroundImage: `url(https://i.ytimg.com/vi/${d.trailer.key}/hqdefault.jpg)` }" @click="playing = true">
-                  <span class="play">▶</span>
+                  <span class="play"><Play class="fill" /></span>
                   <span class="label">{{ d.trailer.name }}{{ d.trailer.language ? ` · ${d.trailer.language.toUpperCase()}` : '' }}</span>
                 </button>
               </div>
@@ -175,7 +176,7 @@ function playTrailer() {
                   <img v-if="s.poster" :src="s.poster" :alt="s.title" loading="lazy" />
                   <i v-else>{{ s.title }}</i>
                   <span>{{ s.title }}</span>
-                  <small>{{ s.year }}<template v-if="s.rating"> · ★ {{ s.rating }}</template></small>
+                  <small>{{ s.year }}<template v-if="s.rating"> · <Star class="fill star" /> {{ s.rating }}</template></small>
                 </button>
               </div>
             </template>
@@ -194,12 +195,12 @@ function playTrailer() {
             <dl>
               <template v-if="d.services.jellyfin !== undefined">
                 <dt>Jellyfin</dt>
-                <dd>{{ d.services.jellyfin === null ? 'Indisponible' : d.services.jellyfin ? '✔ Dans la bibliothèque' : 'Pas dans la bibliothèque' }}</dd>
+                <dd>{{ d.services.jellyfin === null ? 'Indisponible' : d.services.jellyfin ? 'Dans la bibliothèque' : 'Pas dans la bibliothèque' }}</dd>
               </template>
               <template v-if="arrState">
                 <dt>{{ target }}</dt>
                 <dd>
-                  <a v-if="present && d.services.arr.link" :href="d.services.arr.link" target="_blank" rel="noopener">{{ arrState }} ↗</a>
+                  <a v-if="present && d.services.arr.link" :href="d.services.arr.link" target="_blank" rel="noopener">{{ arrState }}<ExternalLink class="after" /></a>
                   <template v-else>{{ arrState }}</template>
                 </dd>
               </template>
@@ -236,10 +237,10 @@ function playTrailer() {
 
         <!-- Barre d'actions fixe sur téléphone -->
         <div class="sticky">
-          <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener">Ouvrir ↗</a>
+          <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir</a>
           <button v-else-if="session.permissions.canAdd" class="btn primary" @click="add">+ {{ target }}</button>
-          <button v-if="d.trailer" class="btn" @click="playTrailer">▶ Bande-annonce</button>
-          <button class="btn ghost" title="Pas intéressé" @click="dismiss">✕</button>
+          <button v-if="d.trailer" class="btn" @click="playTrailer"><Play />Bande-annonce</button>
+          <button class="icon-only btn ghost" title="Pas intéressé" @click="dismiss"><EyeOff /></button>
         </div>
       </template>
     </div>

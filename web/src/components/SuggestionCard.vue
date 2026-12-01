@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { session } from '../api.js';
+import { Star, Info, EyeOff } from 'lucide-vue-next';
 
 defineProps({ item: Object, target: String });
 defineEmits(['add', 'dismiss', 'open']);
@@ -13,7 +14,7 @@ const broken = ref(false);
     <div class="poster" title="Voir la fiche" @click="$emit('open')">
       <img v-if="item.poster && !broken" :src="item.poster" :alt="item.title" loading="lazy" @error="broken = true" />
       <div v-else class="noposter">{{ item.title }}</div>
-      <span v-if="item.rating" class="rating">★ {{ item.rating }}</span>
+      <span v-if="item.rating" class="rating"><Star class="fill" /> {{ item.rating }}</span>
     </div>
     <div class="body">
       <h3 class="title" :title="item.originalTitle" @click="$emit('open')">{{ item.title }} <span class="muted">{{ item.year }}</span></h3>
@@ -24,8 +25,8 @@ const broken = ref(false);
       <div class="actions">
         <button v-if="session.permissions.canAdd" class="primary" @click="$emit('add')">+ {{ target }}</button>
         <span v-else class="spacer"></span>
-        <button class="ghost" title="Voir la fiche" @click="$emit('open')">ℹ</button>
-        <button class="ghost" title="Pas intéressé : ne plus proposer" @click="$emit('dismiss')">✕</button>
+        <button class="icon-only ghost" title="Voir la fiche" @click="$emit('open')"><Info /></button>
+        <button class="icon-only ghost" title="Pas intéressé : ne plus proposer" @click="$emit('dismiss')"><EyeOff /></button>
       </div>
     </div>
   </article>

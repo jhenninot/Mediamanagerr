@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { api } from '../api.js';
 import { dayLabel, hour } from '../util.js';
 import LibraryModal from './LibraryModal.vue';
+import { TriangleAlert } from 'lucide-vue-next';
 
 const days = ref(14);
 const filter = ref('all');
@@ -60,8 +61,8 @@ const groups = computed(() => {
       <button :class="{ active: filter === 'watched' }" title="Séries que vous regardez dans Jellyfin" @click="filter = 'watched'">Mes séries vues</button>
     </div>
 
-    <p v-if="error" class="error">⚠ {{ error }}</p>
-    <div v-for="w in data?.warnings || []" :key="w" class="warn">⚠ {{ w }}</div>
+    <p v-if="error" class="error"><TriangleAlert /> {{ error }}</p>
+    <div v-for="w in data?.warnings || []" :key="w" class="warn"><TriangleAlert /> {{ w }}</div>
     <div v-if="loading && !data" class="spinner"></div>
     <p v-else-if="data && !groups.length" class="muted">Rien de prévu sur cette période.</p>
 

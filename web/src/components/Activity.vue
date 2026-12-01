@@ -3,6 +3,8 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { api, session } from '../api.js';
 import { formatBytes, relDate, duration } from '../util.js';
 import LibraryModal from './LibraryModal.vue';
+import { historyIcon } from '../icons.js';
+import { TriangleAlert, ArrowDown, ArrowUp, RotateCcw, SearchX, Search, PartyPopper } from 'lucide-vue-next';
 
 const tab = ref('queue');
 const data = ref(null);
@@ -91,7 +93,7 @@ const isBusy = (k) => busy.value.has(k);
   <section>
     <div class="head">
       <h1>Activité</h1>
-      <span v-if="data?.transfer" class="muted small">qBittorrent ↓ {{ formatBytes(data.transfer.dl) }}/s · ↑ {{ formatBytes(data.transfer.up) }}/s</span>
+      <span v-if="data?.transfer" class="muted small">qBittorrent <ArrowDown /> {{ formatBytes(data.transfer.dl) }}/s · <ArrowUp /> {{ formatBytes(data.transfer.up) }}/s</span>
     </div>
     <div class="seg">
       <button :class="{ active: tab === 'queue' }" @click="selectTab('queue')">File d'attente<template v-if="data"> ({{ data.queue.length }})</template></button>
@@ -99,8 +101,8 @@ const isBusy = (k) => busy.value.has(k);
       <button :class="{ active: tab === 'missing' }" @click="selectTab('missing')">Manquants<template v-if="missing"> ({{ missing.totals.tv + missing.totals.movie }})</template></button>
     </div>
 
-    <p v-if="error" class="error">⚠ {{ error }}</p>
-    <div v-for="a in data?.alerts || []" :key="a.text" class="alert" :class="a.level">⚠ {{ a.text }}</div>
+    <p v-if="error" class="error"><TriangleAlert /> {{ error }}</p>
+    <div v-for="a in data?.alerts || []" :key="a.text" class="alert" :class="a.level"><TriangleAlert /> {{ a.text }}</div>
     <div v-if="!data && !error" class="spinner"></div>
 
     <!-- File d'attente -->
@@ -119,8 +121,8 @@ const isBusy = (k) => busy.value.has(k);
         </small>
         <div v-for="m in q.messages" :key="m" class="msg">{{ m }}</div>
         <div v-if="canManage" class="qa">
-          <button v-if="problem(q)" :disabled="isBusy(`${q.type}-${q.id}-retry`)" @click="queueAction(q, 'retry')">↻ Réessayer</button>
-          <button :disabled="isBusy(`${q.type}-${q.id}-blocklist`)" title="Écarter cette release et en chercher une autre" @click="queueAction(q, 'blocklist')">🔍 Autre release</button>
+          <button v-if="problem(q)" :disabled="isBusy(`${q.type}-${q.id}-retry`)" @click="queueAction(q, 'retry')"><RotateCcw />Réessayer</button>
+          <button :disabled="isBusy(`${q.type}-${q.id}-blocklist`)" title="Écarter cette release et en chercher une autre" @click="queueAction(q, 'blocklist')"><SearchX />Autre release</button>
           <button class="btn-danger" :disabled="isBusy(`${q.type}-${q.id}-remove`)" @click="queueAction(q, 'remove')">Retirer</button>
         </div>
       </div>
@@ -130,7 +132,7 @@ const isBusy = (k) => busy.value.has(k);
         <div v-for="t in data.otherTorrents" :key="t.hash" class="q">
           <div class="qh"><span class="tname" :title="t.name">{{ t.name }}</span><span class="muted small">{{ (t.progress * 100).toFixed(1) }} %</span></div>
           <div class="progress"><i :style="{ width: `${t.progress * 100}%`, background: 'var(--accent-2)' }"></i></div>
-          <small class="muted">{{ formatBytes(t.size) }}<template v-if="t.dlspeed"> · ↓ {{ formatBytes(t.dlspeed) }}/s</template><template v-if="t.category"> · {{ t.category }}</template></small>
+          <small class="muted">{{ formatBytes(t.size) }}<template v-if="t.dlspeed"> · <ArrowDown /> {{ formatBytes(t.dlspeed) }}/s</template><template v-if="t.category"> · {{ t.category }}</template></small>
         </div>
       </template>
     </template>
@@ -139,7 +141,7 @@ const isBusy = (k) => busy.value.has(k);
     <template v-if="data && tab === 'history'">
       <p v-if="!data.recent.length" class="muted">Aucun événement récent.</p>
       <div v-for="(h, i) in data.recent" :key="i" class="it" @click="openItem = { type: h.type, id: h.libraryId }">
-        <span class="hicon">{{ h.icon }}</span>
+        <component :is="historyIcon(h.kind)" class="hicon" />
         <div class="t">
           <b>{{ h.title }}</b> <span class="muted">· {{ h.label }}</span>
           <small class="muted">{{ relDate(h.date) }}<template v-if="h.quality"> · {{ h.quality }}</template> · {{ h.source }}</small>
@@ -157,7 +159,7 @@ const isBusy = (k) => busy.value.has(k);
         <div v-for="t in ['tv', 'movie']" :key="t">
           <div v-if="missing[t].length" class="mh">
             <h3>{{ t === 'tv' ? `Épisodes (${missing.totals.tv})` : `Films (${missing.totals.movie})` }}</h3>
-            <button v-if="canManage" class="primary" :disabled="isBusy(`miss-${t}`)" @click="searchMissing(t)">🔍 Tout rechercher</button>
+            <button v-if="canManage" class="primary" :disabled="isBusy(`miss-${t}`)" @click="searchMissing(t)"><Search />Tout rechercher</button>
           </div>
           <div v-for="m in missing[t]" :key="m.episodeId || m.libraryId" class="it" @click="openItem = { type: t, id: m.libraryId }">
             <div class="t">
@@ -167,13 +169,13 @@ const isBusy = (k) => busy.value.has(k);
             <span class="state miss">Manquant</span>
           </div>
         </div>
-        <p v-if="!missing.tv.length && !missing.movie.length" class="muted">Rien ne manque 🎉</p>
+        <p v-if="!missing.tv.length && !missing.movie.length" class="muted"><PartyPopper /> Rien ne manque</p>
         <p v-if="missing.totals.tv > missing.tv.length" class="muted small">Seuls les {{ missing.tv.length }} épisodes les plus récents sont affichés.</p>
       </template>
     </template>
 
     <LibraryModal v-if="openItem && openItem.id" :type="openItem.type" :id="openItem.id" @close="openItem = null" @changed="load" @deleted="openItem = null; load()" />
-    <Transition name="fade"><div v-if="toast" class="toast">{{ toast }}</div></Transition>
+    <Transition name="fade"><div v-if="toast" class="toast"><TriangleAlert v-if="toast.startsWith('⚠')" />{{ toast.replace(/^⚠ /, '') }}</div></Transition>
   </section>
 </template>
 

@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { api, formatBytes } from '../api.js';
 import InteractiveSearch from './InteractiveSearch.vue';
+import { ListFilter, ExternalLink, CircleCheck } from 'lucide-vue-next';
 
 const props = defineProps({ type: String, item: Object, target: String });
 const emit = defineEmits(['close', 'added']);
@@ -48,12 +49,12 @@ async function submit() {
   <div class="backdrop" @click.self="emit('close')">
     <div class="dialog">
       <template v-if="result">
-        <h2>{{ result.already ? `« ${result.title} » est déjà dans ${target}` : `« ${result.title} » ajouté à ${target} ✔` }}</h2>
+        <h2>{{ result.already ? `« ${result.title} » est déjà dans ${target}` : `« ${result.title} » ajouté à ${target}` }}</h2>
         <p class="muted">Vous pouvez choisir vous-même une release avec la recherche interactive, ou ouvrir sa fiche dans {{ target }}.</p>
         <div class="actions">
           <button type="button" @click="emit('close')">Fermer</button>
-          <button v-if="result.id" type="button" @click="interactive = true">👤 Recherche interactive</button>
-          <a v-if="result.link" class="button primary" :href="result.link" target="_blank" rel="noopener" @click="emit('close')">Ouvrir dans {{ target }} ↗</a>
+          <button v-if="result.id" type="button" @click="interactive = true"><ListFilter />Recherche interactive</button>
+          <a v-if="result.link" class="button primary" :href="result.link" target="_blank" rel="noopener" @click="emit('close')"><ExternalLink />Ouvrir dans {{ target }}</a>
         </div>
       </template>
       <template v-else>

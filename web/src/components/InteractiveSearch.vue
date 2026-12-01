@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { api } from '../api.js';
 import { formatBytes, pad2 } from '../util.js';
+import { X, RefreshCw, TriangleAlert, ArrowUp, ArrowDown, ChevronUp, ChevronDown, Check, Download } from 'lucide-vue-next';
 
 /**
  * Recherche interactive Sonarr / Radarr : liste les releases des indexeurs et en télécharge une.
@@ -155,7 +156,7 @@ async function grab(r) {
           <h2>Recherche interactive</h2>
           <div class="muted small">{{ title }}<template v-if="scopeLabel"> · {{ scopeLabel }}</template> · {{ target }}</div>
         </div>
-        <button class="close" title="Fermer (Échap)" @click="emit('close')">✕</button>
+        <button class="icon-only close" title="Fermer (Échap)" @click="emit('close')"><X /></button>
       </div>
 
       <div class="tools">
@@ -172,7 +173,7 @@ async function grab(r) {
         <label class="check"><input v-model="hideRejected" type="checkbox" /> Masquer les rejetées</label>
         <span class="grow"></span>
         <span v-if="data" class="muted small">{{ data.total }} résultat{{ data.total > 1 ? 's' : '' }} · {{ data.approved }} acceptée{{ data.approved > 1 ? 's' : '' }}</span>
-        <button :disabled="loading" title="Relancer la recherche" @click="search">↻</button>
+        <button class="icon-only" :disabled="loading" title="Relancer la recherche" @click="search"><RefreshCw /></button>
       </div>
 
       <div class="list">
@@ -182,7 +183,7 @@ async function grab(r) {
           <p class="muted small">Cela peut prendre jusqu'à une minute.</p>
         </div>
         <div v-else-if="error" class="wait">
-          <p class="error">⚠ {{ error }}</p>
+          <p class="error"><TriangleAlert /> {{ error }}</p>
           <button @click="search">Réessayer</button>
         </div>
         <p v-else-if="data && !items.length" class="muted wait">
@@ -200,14 +201,14 @@ async function grab(r) {
               <span>{{ formatBytes(r.size) }}</span>
               <span v-if="langLabel(r)">{{ langLabel(r) }}</span>
               <span v-if="episodesLabel(r)">{{ episodesLabel(r) }}</span>
-              <span v-if="r.protocol === 'torrent' && r.seeders != null" :class="{ red: !r.seeders }">▲ {{ r.seeders }} · ▼ {{ r.leechers ?? 0 }}</span>
+              <span v-if="r.protocol === 'torrent' && r.seeders != null" :class="{ red: !r.seeders }"><ArrowUp class="sm" />{{ r.seeders }} <ArrowDown class="sm" />{{ r.leechers ?? 0 }}</span>
               <span v-else-if="r.protocol === 'usenet'">Usenet</span>
               <span>{{ age(r) }}</span>
               <span class="muted">{{ r.indexer }}</span>
               <span v-if="r.customFormats.length" class="cf" :title="r.customFormats.join(', ')">{{ r.customFormatScore > 0 ? '+' : '' }}{{ r.customFormatScore }} · {{ r.customFormats.join(', ') }}</span>
             </div>
             <button v-if="r.rejections.length" class="rej" @click="toggleRejections(r.guid)">
-              ⚠ {{ r.rejections.length }} rejet{{ r.rejections.length > 1 ? 's' : '' }} {{ openRejections.has(r.guid) ? '▴' : '▾' }}
+              <TriangleAlert /> {{ r.rejections.length }} rejet{{ r.rejections.length > 1 ? 's' : '' }} <ChevronUp v-if="openRejections.has(r.guid)" class="after" /><ChevronDown v-else class="after" />
             </button>
             <ul v-if="openRejections.has(r.guid)" class="rejlist">
               <li v-for="x in r.rejections" :key="x">{{ x }}</li>
@@ -220,11 +221,13 @@ async function grab(r) {
             :title="r.approved ? 'Télécharger cette release' : 'Télécharger malgré les rejets'"
             @click="grab(r)"
           >
-            {{ grabbed.has(r.guid) ? '✔ Envoyé' : grabbing === r.guid ? '…' : r.approved ? '⬇ Télécharger' : '⬇ Forcer' }}
+            <template v-if="grabbed.has(r.guid)"><Check />Envoyé</template>
+            <template v-else-if="grabbing === r.guid">…</template>
+            <template v-else><Download />{{ r.approved ? 'Télécharger' : 'Forcer' }}</template>
           </button>
         </div>
       </div>
-      <Transition name="fade"><div v-if="toast" class="toast">{{ toast }}</div></Transition>
+      <Transition name="fade"><div v-if="toast" class="toast"><TriangleAlert v-if="toast.startsWith('⚠')" />{{ toast.replace(/^⚠ /, '') }}</div></Transition>
     </div>
   </div>
 </template>
@@ -251,6 +254,7 @@ h2 { font-size: 18px; margin: 0 0 2px; }
 .rtitle a:hover { color: var(--accent); }
 .meta { display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text); }
 .red { color: #ff8a8a; }
+.meta .sm { width: 13px; height: 13px; margin-right: 1px; }
 .cf { color: #9db8ff; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rej { align-self: flex-start; background: none; border: 0; padding: 0; color: #ffb36b; font-size: 12.5px; cursor: pointer; }
 .rejlist { margin: 0; padding-left: 18px; font-size: 12.5px; color: #ffb36b; }

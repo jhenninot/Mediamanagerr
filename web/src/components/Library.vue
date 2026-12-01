@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { api } from '../api.js';
 import { formatBytes, relDate } from '../util.js';
 import LibraryModal from './LibraryModal.vue';
+import { TriangleAlert, List, LayoutGrid, RefreshCw } from 'lucide-vue-next';
 
 const type = ref(localStorageGet('mm-lib-type') || 'tv');
 const data = ref({});
@@ -122,7 +123,7 @@ function onDeleted() {
       </div>
     </div>
 
-    <p v-if="error" class="error">⚠ {{ error }}</p>
+    <p v-if="error" class="error"><TriangleAlert /> {{ error }}</p>
 
     <div v-if="current" class="stats">
       <div class="stat"><b>{{ current.stats.total }}</b><span>{{ isTv ? 'séries suivies' : 'films' }}</span></div>
@@ -151,8 +152,8 @@ function onDeleted() {
           <option value="size">Taille</option>
           <option v-if="isTv" value="missing">Manquants</option>
         </select>
-        <button :title="layout === 'grid' ? 'Affichage en liste' : 'Affichage en grille'" @click="layout = layout === 'grid' ? 'list' : 'grid'">{{ layout === 'grid' ? '☰' : '▦' }}</button>
-        <button :disabled="loading" title="Actualiser" @click="load(true)">↻</button>
+        <button class="icon-only" :title="layout === 'grid' ? 'Affichage en liste' : 'Affichage en grille'" @click="layout = layout === 'grid' ? 'list' : 'grid'"><List v-if="layout === 'grid'" /><LayoutGrid v-else /></button>
+        <button class="icon-only" :disabled="loading" title="Actualiser" @click="load(true)"><RefreshCw /></button>
       </div>
     </div>
 

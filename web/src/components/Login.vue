@@ -27,7 +27,7 @@ async function submit() {
 <template>
   <div class="wrap">
     <form class="box" @submit.prevent="submit">
-      <div class="brand">🎬 Mediamanagerr</div>
+      <div class="brand"><img class="brand-logo" src="/icons/icon.svg" alt="" />Mediamanagerr</div>
       <p class="muted">Connectez-vous avec votre compte <strong>Jellyfin</strong>.</p>
       <label>Nom d'utilisateur
         <input v-model="username" autocomplete="username" autocapitalize="none" required autofocus />
