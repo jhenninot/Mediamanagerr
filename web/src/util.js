@@ -25,3 +25,30 @@ export function duration(sec) {
 }
 
 export const pad2 = (n) => String(n).padStart(2, '0');
+
+// Recherche du titre directement sur le service de streaming (TMDB ne fournit pas le lien exact du titre).
+// Sur téléphone, ces adresses ouvrent en général l'appli du service si elle est installée.
+const STREAMING_SEARCH = [
+  [/^netflix/, (q) => `https://www.netflix.com/search?q=${q}`],
+  [/^amazon prime video|^prime video/, (q) => `https://www.primevideo.com/search/ref=atv_nb_sug?phrase=${q}`],
+  [/^disney/, (q) => `https://www.disneyplus.com/search?q=${q}`],
+  [/^canal\+/, (q) => `https://www.canalplus.com/recherche/?q=${q}`],
+  [/^apple tv\+|^apple tv plus/, (q) => `https://tv.apple.com/fr/search?term=${q}`],
+  [/^max\b|^hbo max/, (q) => `https://play.max.com/search?q=${q}`],
+  [/^paramount/, (q) => `https://www.paramountplus.com/fr/search/?q=${q}`],
+  [/^france\.?\s?tv/, (q) => `https://www.france.tv/recherche/?q=${q}`],
+  [/^arte/, (q) => `https://www.arte.tv/fr/search/?q=${q}`],
+  [/^tf1/, (q) => `https://www.tf1.fr/recherche?q=${q}`],
+  [/^m6|^6play/, (q) => `https://www.m6.fr/recherche?q=${q}`],
+  [/^mubi/, (q) => `https://mubi.com/fr/search/films?query=${q}`],
+  [/^crunchyroll/, (q) => `https://www.crunchyroll.com/fr/search?q=${q}`],
+  [/^pluto/, (q) => `https://pluto.tv/fr/search/details?query=${q}`],
+  [/^youtube/, (q) => `https://www.youtube.com/results?search_query=${q}`],
+];
+
+/** Lien vers le titre sur un service de streaming, sinon la page « Où regarder » de TMDB */
+export function streamingUrl(providerName, title, fallback) {
+  const name = String(providerName || '').toLowerCase();
+  const hit = STREAMING_SEARCH.find(([re]) => re.test(name));
+  return hit ? hit[1](encodeURIComponent(title)) : fallback || null;
+}

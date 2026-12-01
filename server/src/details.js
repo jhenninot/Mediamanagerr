@@ -1,4 +1,5 @@
 /** Fiche détaillée d'un film / d'une série pour la fenêtre de l'interface */
+import { providerKey } from './streaming.js';
 import { config, isConfigured } from './config.js';
 import { TtlCache } from './lib/cache.js';
 import { tmdb, IMG } from './services/tmdb.js';
@@ -175,7 +176,13 @@ export async function getDetails(type, tmdbId, user) {
     trailer: pickTrailer(d.videos?.results),
     providers: {
       link: providers?.link || null,
-      flatrate: (providers?.flatrate || []).map((p) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92') })),
+      // abonnements + gratuits, une seule entrée par service (« Netflix » et « Netflix Standard with Ads »)
+      flatrate: [...new Map(
+        [...(providers?.flatrate || []), ...(providers?.free || []), ...(providers?.ads || [])].map((p) => [
+          providerKey(p.provider_name),
+          { name: p.provider_name.replace(/\s+(?:(?:basic|standard)\s+)?with ads$|\s+(?:amazon|apple tv|roku premium)\s+channel$/i, ''), logo: img(p.logo_path, 'w92') },
+        ]).reverse(),
+      ).values()].reverse(),
     },
     similar: (d.recommendations?.results || []).slice(0, 12).map((r) => ({
       tmdbId: r.id,

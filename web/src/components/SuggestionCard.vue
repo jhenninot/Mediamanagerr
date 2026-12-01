@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { session } from '../api.js';
+import { streamingUrl } from '../util.js';
 import { Star, Info, EyeOff, Play, Download } from 'lucide-vue-next';
 
 const props = defineProps({ item: Object, target: String, mine: { type: Set, default: () => new Set() } });
@@ -45,7 +46,7 @@ const brokenLogo = ref(new Set());
       <p v-else class="because muted">Tendance de la semaine</p>
 
       <div class="actions">
-        <a v-if="avail.length && watch.link" class="button watch" :href="watch.link" target="_blank" rel="noopener noreferrer" :title="`Où regarder (${avail.map((p) => p.name).join(', ')})`"><Play />Regarder</a>
+        <a v-if="avail.length" class="button watch" :href="streamingUrl(avail[0].name, item.title, watch.link)" target="_blank" rel="noopener noreferrer" :title="`Regarder sur ${avail[0].name}`"><Play />Regarder</a>
         <button v-if="session.permissions.canAdd" :class="avail.length ? 'ghost add-2' : 'primary'" @click="$emit('add')">+ {{ target }}</button>
         <span v-else class="spacer"></span>
         <button class="icon-only ghost" title="Voir la fiche" @click="$emit('open')"><Info /></button>
