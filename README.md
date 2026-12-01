@@ -93,6 +93,10 @@ Les URL doivent être joignables **depuis le conteneur** : utilisez les IP local
 
 Le volume `mediamanagerr-data` (monté sur `/data`) contient les réglages (chiffrés), les sessions et les titres écartés : sauvegardez-le.
 
+## Images
+
+Les affiches, fonds et logos TMDB passent par le serveur (`/api/img/…`) et sont mis en cache dans `DATA_DIR/cache/tmdb` (environ 4 000 images au plus) : le navigateur ne contacte jamais `image.tmdb.org`, ce qui évite les soucis de bloqueurs, de DNS filtrant ou de limite de débit.
+
 ## Recherche
 
 Le champ **Rechercher un film, une série…** du header (raccourci `/` ou `Ctrl+K`, icône loupe sur téléphone) interroge TMDB : on y trouve n'importe quel titre, même absent des suggestions et des populaires. Chaque résultat indique s'il est déjà dans Jellyfin / Sonarr / Radarr ou sur vos services, et permet d'ouvrir la fiche, de l'ajouter aux favoris ou à Sonarr / Radarr.

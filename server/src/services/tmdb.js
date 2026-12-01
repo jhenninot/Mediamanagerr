@@ -6,7 +6,10 @@ const BASE = (process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3').repla
 const cache = new TtlCache(24 * 3600 * 1000);
 const limit = limiter(8);
 
-export const IMG = 'https://image.tmdb.org/t/p/';
+// Images servies via /api/img (voir images.js) : le navigateur ne contacte pas image.tmdb.org
+export const IMG = '/api/img/';
+/** Convertit une ancienne URL absolue d'image TMDB */
+export const localImg = (url) => (url ? url.replace('https://image.tmdb.org/t/p/', IMG) : url);
 
 function call(pathname, params = {}) {
   const key = config.tmdb.apiKey;

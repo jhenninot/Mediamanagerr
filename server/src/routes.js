@@ -27,6 +27,7 @@ import { publicSettings, updateSettings } from './settings.js';
 import { streamingSettings, updateStreaming } from './streaming.js';
 import { popularHome, popularRow } from './popular.js';
 import { searchTitles } from './search.js';
+import { tmdbImage, validImage, contentType } from './images.js';
 import { listFavorites, favoritesSummary, addToFavorites, removeFromFavorites, updateFavPrefs } from './favorites.js';
 
 export const api = Router();
@@ -111,6 +112,23 @@ api.get(
   '/popular/:type/:row',
   wrap(async (req, res) => res.json(await popularRow(checkType(req.params.type), req.params.row, Number(req.query.page) || 1, req.user))),
 );
+
+// ─── Images TMDB (affiches, fonds, logos) servies par le serveur ───
+api.get('/img/:size/:file', async (req, res) => {
+  const { size, file } = req.params;
+  if (!validImage(size, file)) return res.status(400).end();
+  try {
+    const buf = await tmdbImage(size, file);
+    res.set('Content-Type', contentType(file));
+    res.set('Cache-Control', 'private, max-age=2592000, immutable');
+    // un SVG ouvert directement ne doit rien pouvoir exécuter
+    res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.send(buf);
+  } catch (e) {
+    res.status(e.status === 404 ? 404 : 502).end();
+  }
+});
 
 // ─── Recherche libre (TMDB) ───
 api.get(

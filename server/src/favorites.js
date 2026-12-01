@@ -1,5 +1,5 @@
 import { config, isConfigured } from './config.js';
-import { tmdb, IMG } from './services/tmdb.js';
+import { tmdb, IMG, localImg } from './services/tmdb.js';
 import { getFavorites, addFavorite, removeFavorite, getFavPrefs, setFavPrefs, saveFavorites, legacyFavoritesDone, markLegacyFavoritesDone } from './lib/store.js';
 import { watchInfo, streamingSettings } from './streaming.js';
 import { ownership, invalidate } from './suggestions.js';
@@ -114,6 +114,7 @@ export async function listFavorites(user) {
       .filter((p) => mine.has(p.key) && f.news?.[p.key] > recent)
       .map((p) => ({ key: p.key, name: p.name, logo: p.logo, since: f.news[p.key] }));
     const { stream0, news: _n, ...base } = f;
+    base.poster = localImg(base.poster);
     return { ...base, watch: w, seen: !!o.seen, jellyfin: o.jellyfinId ? { link: jellyfinLink(o.jellyfinId) } : null, arr: o.arr || null, news };
   });
   if (changed) saveFavorites();

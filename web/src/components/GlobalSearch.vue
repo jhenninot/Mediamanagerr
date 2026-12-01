@@ -186,8 +186,11 @@ function onAdded() {
       <p class="foot muted">Résultats TMDB · Entrée pour ouvrir la fiche</p>
     </div>
 
-    <DetailModal v-if="detail" :type="detail.type" :tmdb-id="detail.tmdbId" :target="detail.type === 'tv' ? 'Sonarr' : 'Radarr'" :refresh-key="refreshKey" @close="detail = null" @add="(it) => (adding = { ...it, type: detail.type })" @dismiss="(it) => api.dismiss(detail.type, it.tmdbId).catch(() => {})" />
-    <AddDialog v-if="adding" :type="adding.type" :item="adding" :target="target(adding)" @close="adding = null" @added="onAdded" />
+    <!-- hors du header : son flou d'arrière-plan enfermerait les fenêtres dans sa hauteur -->
+    <Teleport to="body">
+      <DetailModal v-if="detail" :type="detail.type" :tmdb-id="detail.tmdbId" :target="detail.type === 'tv' ? 'Sonarr' : 'Radarr'" :refresh-key="refreshKey" @close="detail = null" @add="(it) => (adding = { ...it, type: detail.type })" @dismiss="(it) => api.dismiss(detail.type, it.tmdbId).catch(() => {})" />
+      <AddDialog v-if="adding" :type="adding.type" :item="adding" :target="target(adding)" @close="adding = null" @added="onAdded" />
+    </Teleport>
   </div>
 </template>
 
