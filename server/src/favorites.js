@@ -1,3 +1,4 @@
+import { listFollowed, followedIds } from './people.js';
 import { config, isConfigured } from './config.js';
 import { tmdb, IMG, localImg } from './services/tmdb.js';
 import { getFavorites, addFavorite, removeFavorite, getFavPrefs, setFavPrefs, saveFavorites, legacyFavoritesDone, markLegacyFavoritesDone } from './lib/store.js';
@@ -130,8 +131,8 @@ export async function listFavorites(user) {
 
 /** Pour le menu : nombre de favoris et d'alertes non vues, identifiants pour les cœurs */
 export async function favoritesSummary(user) {
-  const { items, alerts } = await listFavorites(user);
-  return { ids: favoriteIds(user), count: items.length, alerts };
+  const [{ items, alerts }, people] = await Promise.all([listFavorites(user), listFollowed(user).catch(() => ({ people: [], alerts: 0 }))]);
+  return { ids: favoriteIds(user), count: items.length, alerts: alerts + people.alerts, people: followedIds(user), peopleCount: people.people.length };
 }
 
 export function updateFavPrefs(user, body) {

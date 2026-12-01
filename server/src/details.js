@@ -58,10 +58,27 @@ function certification(type, d) {
 function cast(type, d) {
   const list = type === 'tv' ? d.aggregate_credits?.cast : d.credits?.cast;
   return (list || []).slice(0, 12).map((c) => ({
+    id: c.id,
     name: c.name,
     character: type === 'tv' ? c.roles?.[0]?.character : c.character,
     photo: img(c.profile_path, 'w185'),
   }));
+}
+
+/** Réalisation, création, scénario, musique : personnes cliquables en tête du casting */
+function keyCrew(type, d) {
+  const out = [];
+  const add = (c, job) => {
+    if (!c?.id || out.some((x) => x.id === c.id)) return;
+    out.push({ id: c.id, name: c.name, job, photo: img(c.profile_path, 'w185') });
+  };
+  if (type === 'tv') for (const c of d.created_by || []) add(c, 'Création');
+  const crew = type === 'tv' ? d.aggregate_credits?.crew || [] : d.credits?.crew || [];
+  const jobOf = (c) => c.job || c.jobs?.[0]?.job;
+  for (const c of crew.filter((c) => jobOf(c) === 'Director').slice(0, 2)) add(c, 'Réalisation');
+  for (const c of crew.filter((c) => ['Screenplay', 'Writer'].includes(jobOf(c))).slice(0, 2)) add(c, 'Scénario');
+  for (const c of crew.filter((c) => jobOf(c) === 'Original Music Composer').slice(0, 1)) add(c, 'Musique');
+  return out.slice(0, 5);
 }
 
 /** Normalise un titre pour le comparer à un nom de torrent */
@@ -173,6 +190,7 @@ export async function getDetails(type, tmdbId, user) {
     countries: (d.origin_country || d.production_countries?.map((c) => c.iso_3166_1) || []).map(country),
     certification: certification(type, d),
     cast: cast(type, d),
+    crew: keyCrew(type, d),
     trailer: pickTrailer(d.videos?.results),
     providers: {
       link: providers?.link || null,

@@ -3,6 +3,7 @@ import { tmdb, IMG } from './services/tmdb.js';
 import { formatItem } from './recommender.js';
 import { watchInfo } from './streaming.js';
 import { ownedMap } from './suggestions.js';
+import { searchPeople } from './people.js';
 
 // Recherche libre de films et séries sur TMDB (champ du header)
 
@@ -18,9 +19,14 @@ async function genreNames(type) {
 export async function searchTitles(query, user, { type = 'all', limit = 12 } = {}) {
   if (!isConfigured.tmdb()) throw new Error('Clé API TMDB manquante : un administrateur doit la renseigner dans Réglages');
   const q = String(query || '').trim().slice(0, 100);
-  if (q.length < 2) return { query: q, items: [] };
+  if (q.length < 2) return { query: q, items: [], people: [] };
 
+  if (type === 'person') {
+    const r = await tmdb.get('/search/person', { query: q, include_adult: false });
+    return { query: q, items: [], people: await searchPeople((r.results || []).map((x) => ({ ...x, media_type: 'person' })), user, limit) };
+  }
   const r = type === 'all' ? await tmdb.get('/search/multi', { query: q, include_adult: false }) : await tmdb.search(type, q);
+  const peopleP = type === 'all' ? searchPeople(r.results || [], user, 5).catch(() => []) : Promise.resolve([]);
   const raw = (r.results || [])
     .map((x) => ({ ...x, media_type: x.media_type || type }))
     .filter((x) => x.media_type === 'movie' || x.media_type === 'tv')
@@ -41,5 +47,5 @@ export async function searchTitles(query, user, { type = 'all', limit = 12 } = {
   });
   const watch = await Promise.all(items.map((i) => watchInfo(i.type, i.tmdbId)));
   items.forEach((i, n) => (i.watch = watch[n]));
-  return { query: q, items };
+  return { query: q, items, people: await peopleP };
 }

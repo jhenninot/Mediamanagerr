@@ -65,3 +65,15 @@ export function onStreamingClick(title, providerName, notify) {
     .then(() => notify?.(`« ${title} » copié : collez-le dans la recherche ${providerName || ''}`.trim()))
     .catch(() => {});
 }
+
+/** Badge compact d'une affiche : dans la bibliothèque, vu, ou plateforme (mes abonnements d'abord) */
+export function availBadge(item, mine = new Set()) {
+  if (item.owned) return { kind: 'own', label: item.owned };
+  if (item.seen) return { kind: 'other', label: 'Déjà vu' };
+  const s = item.watch?.stream || [];
+  const have = s.find((p) => mine.has(p.key));
+  if (have) return { kind: 'have', label: `${have.free ? 'Gratuit sur' : 'Sur'} ${have.name}`, logo: have.logo };
+  if (s.length) return { kind: 'other', label: `Sur ${s[0].name}` };
+  if (item.date && item.date > new Date().toISOString().slice(0, 10)) return { kind: 'other', label: 'À venir' };
+  return null;
+}

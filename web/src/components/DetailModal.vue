@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { api, session } from '../api.js';
+import { api, session, openPerson } from '../api.js';
 import { streamingUrl, onStreamingClick } from '../util.js';
 import { notify } from '../api.js';
 
@@ -146,15 +146,21 @@ function playTrailer() {
             <h3>Synopsis</h3>
             <p class="overview">{{ d.overview || 'Pas de résumé disponible.' }}</p>
 
-            <template v-if="d.cast.length">
-              <h3>Distribution principale</h3>
+            <template v-if="d.cast.length || d.crew?.length">
+              <h3>Équipe et distribution</h3>
               <div class="cast">
-                <div v-for="c in d.cast" :key="c.name + c.character">
+                <button v-for="c in d.crew || []" :key="`crew-${c.id}`" class="person crew" :title="`Voir les titres de ${c.name}`" @click="openPerson(c.id)">
+                  <img v-if="c.photo" :src="c.photo" :alt="c.name" loading="lazy" />
+                  <i v-else>{{ c.name.split(' ').map((w) => w[0]).slice(0, 2).join('') }}</i>
+                  <span>{{ c.name }}</span>
+                  <small>{{ c.job }}</small>
+                </button>
+                <component :is="c.id ? 'button' : 'div'" v-for="c in d.cast" :key="c.name + c.character" class="person" :title="c.id ? `Voir les titres de ${c.name}` : ''" @click="c.id && openPerson(c.id)">
                   <img v-if="c.photo" :src="c.photo" :alt="c.name" loading="lazy" />
                   <i v-else>{{ c.name.split(' ').map((w) => w[0]).slice(0, 2).join('') }}</i>
                   <span>{{ c.name }}</span>
                   <small v-if="c.character">{{ c.character }}</small>
-                </div>
+                </component>
               </div>
             </template>
 
@@ -285,7 +291,11 @@ h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color:
 .main > h3:first-child, .side > h3:first-child { margin-top: 0; }
 .overview { margin: 0; white-space: pre-line; }
 .cast { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
-.cast > div { width: 84px; flex: none; text-align: center; font-size: 12px; }
+.cast > .person { width: 84px; flex: none; text-align: center; font-size: 12px; background: none; padding: 0; border-radius: 10px; color: var(--text); display: block; }
+.cast > button.person:hover span { color: var(--accent); }
+.cast > button.person:hover img, .cast > button.person:hover i { outline: 2px solid var(--accent); }
+.cast > .crew small { color: #b9a6ff; }
+.cast > .person span { display: block; }
 .cast img, .cast i { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 6px; border-radius: 50%; object-fit: cover; background: var(--panel-2); font-style: normal; color: var(--muted); font-weight: 700; }
 .cast small { display: block; color: var(--muted); }
 .trailer { aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }

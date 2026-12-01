@@ -1,3 +1,4 @@
+import { followedWorks } from './people.js';
 import { config, isConfigured } from './config.js';
 import { TtlCache } from './lib/cache.js';
 import { limiter } from './lib/http.js';
@@ -95,8 +96,28 @@ async function compute(type, user) {
       .map((r, i) => ({ item: r, score: 100 - i, because: [] }));
   }
 
+  // Personnes suivies : leurs titres pas encore vus remontent dans les suggestions
+  const followed = await followedWorks(user, type).catch(() => []);
+  if (followed.length) {
+    const top = ranked[0]?.score || 1;
+    const byId = new Map(ranked.map((r) => [r.item.id, r]));
+    for (const { item, name } of followed) {
+      if (exclude.has(item.id) || (item.vote_count ?? 0) < Math.min(config.minVoteCount, 20)) continue;
+      const hit = byId.get(item.id);
+      if (hit) {
+        hit.score += top * 0.3;
+        (hit.people ??= []).includes(name) || hit.people.push(name);
+      } else {
+        const r = { item, score: top * (0.45 + (item.vote_average || 0) / 30), because: [], people: [name] };
+        byId.set(item.id, r);
+        ranked.push(r);
+      }
+    }
+    ranked.sort((a, b) => b.score - a.score);
+  }
+
   // Où voir chaque titre (pour le filtre « Mes abonnements ») : en parallèle, mis en cache 24 h par TMDB
-  const items = ranked.slice(0, 80).map((r) => formatItem(type, r.item, { genres, because: r.because, score: r.score, img: IMG }));
+  const items = ranked.slice(0, 80).map((r) => ({ ...formatItem(type, r.item, { genres, because: r.because, score: r.score, img: IMG }), people: r.people || [] }));
   const watch = await Promise.all(items.map((i) => watchInfo(type, i.tmdbId)));
   items.forEach((i, n) => (i.watch = watch[n]));
 

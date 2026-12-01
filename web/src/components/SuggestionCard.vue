@@ -44,7 +44,8 @@ const brokenLogo = ref(new Set());
     <div class="body">
       <h3 class="title" :title="item.originalTitle" @click="$emit('open')">{{ item.title }} <span class="muted">{{ item.year }}</span></h3>
       <div class="genres"><span v-for="g in item.genres.slice(0, 3)" :key="g" class="chip">{{ g }}</span></div>
-      <p v-if="item.because.length" class="because">Parce que vous avez aimé <strong>{{ item.because.join(', ') }}</strong></p>
+      <p v-if="item.people?.length" class="because">Parce que vous suivez <strong>{{ item.people.join(', ') }}</strong></p>
+      <p v-else-if="item.because.length" class="because">Parce que vous avez aimé <strong>{{ item.because.join(', ') }}</strong></p>
       <p v-else class="because muted">Tendance de la semaine</p>
 
       <div class="actions">

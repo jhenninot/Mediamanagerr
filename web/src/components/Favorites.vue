@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { api, session, streaming, loadStreaming, favorites, toggleFavorite, notify } from '../api.js';
+import { api, session, streaming, loadStreaming, favorites, toggleFavorite, notify, openPerson, toggleFollow, isFollowing } from '../api.js';
 import { streamingUrl, onStreamingClick } from '../util.js';
 import AddDialog from './AddDialog.vue';
 import DetailModal from './DetailModal.vue';
-import { Heart, Play, ExternalLink, Star, TriangleAlert, Sparkles, Check, CalendarClock, Eye, Search } from 'lucide-vue-next';
+import { Heart, Play, ExternalLink, Star, TriangleAlert, Sparkles, Check, CalendarClock, Eye, Search, Users, UserRound } from 'lucide-vue-next';
 
 // Page « Mes favoris » : titres mis de côté, avec le meilleur moyen de les regarder
 const data = ref(null);
@@ -17,6 +17,19 @@ const adding = ref(null);
 const detail = ref(null);
 const refreshKey = ref(0);
 const badThumb = ref(new Set());
+
+// personnes suivies : nouveaux projets et prochaines sorties
+const people = ref(null);
+async function loadPeople() {
+  try {
+    people.value = (await api.followedPeople()).people;
+  } catch {
+    people.value = [];
+  }
+}
+const ppl = computed(() => (people.value || []).map((p) => ({ ...p, on: isFollowing(p.id) })));
+const nbPeople = computed(() => ppl.value.filter((p) => p.on).length);
+const year = (d) => (d ? d.slice(0, 4) : '');
 
 async function load() {
   loading.value = true;
@@ -34,6 +47,7 @@ async function load() {
 }
 onMounted(() => {
   load();
+  loadPeople();
   loadStreaming().catch(() => {});
 });
 
@@ -111,6 +125,30 @@ function dismiss(item) {
       <span v-if="data" class="muted">{{ nbTv + nbMovie }} titre{{ nbTv + nbMovie > 1 ? 's' : '' }} · {{ nbTv }} série{{ nbTv > 1 ? 's' : '' }}, {{ nbMovie }} film{{ nbMovie > 1 ? 's' : '' }}</span>
     </div>
 
+    <div v-if="ppl.length" class="people">
+      <h2><Users />Personnes suivies <span class="muted">{{ nbPeople }}</span></h2>
+      <div class="pscroll">
+        <div v-for="p in ppl" :key="p.id" class="pcard" :class="{ gone: !p.on }">
+          <div class="ptop" @click="openPerson(p.id)">
+            <img v-if="p.photo" :src="p.photo" alt="" class="pph" loading="lazy" />
+            <div v-else class="pph"><UserRound /></div>
+            <div class="pmeta"><b>{{ p.name }}</b><span class="muted">{{ p.dept }}</span></div>
+          </div>
+          <ul class="pworks">
+            <li v-for="w in p.news.slice(0, 2)" :key="'n' + w.type + w.tmdbId" @click="detail = { type: w.type, tmdbId: w.tmdbId }"><span class="pill new"><Sparkles />Nouveau</span>{{ w.title }}<span v-if="w.date" class="muted"> · {{ year(w.date) }}</span></li>
+            <template v-for="w in p.upcoming.slice(0, 2)" :key="'u' + w.type + w.tmdbId">
+              <li v-if="!p.news.some((n) => n.tmdbId === w.tmdbId)" @click="detail = { type: w.type, tmdbId: w.tmdbId }"><span class="pill soon"><CalendarClock />{{ frDate(w.date) }} {{ year(w.date) }}</span>{{ w.title }}</li>
+            </template>
+            <li v-if="!p.news.length && !p.upcoming.length" class="muted nothing">Rien d'annoncé pour l'instant</li>
+          </ul>
+          <div class="pacts">
+            <button class="ghost" @click="openPerson(p.id)">Filmographie</button>
+            <button class="ghost" @click="toggleFollow(p.id, p.name)">{{ p.on ? 'Ne plus suivre' : 'Suivre à nouveau' }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="bar">
       <div class="seg">
         <button :class="{ active: kind === 'all' }" @click="kind = 'all'">Tous</button>
@@ -137,12 +175,12 @@ function dismiss(item) {
 
     <div v-if="loading && !data" class="spinner"></div>
     <p v-else-if="error" class="error"><TriangleAlert /> {{ error }}</p>
-    <div v-else-if="data && !data.items.length" class="empty">
+    <div v-else-if="data && !data.items.length && !ppl.length" class="empty">
       <Heart class="big" />
       <p><b>Aucun favori pour l'instant.</b></p>
-      <p class="muted">Touchez le cœur sur une affiche (Pour vous, Populaires ou fiche d'un titre) pour le mettre de côté ici, sans l'ajouter à Sonarr ou Radarr.</p>
+      <p class="muted">Touchez le cœur sur une affiche (Pour vous, Populaires ou fiche d'un titre) pour le mettre de côté ici, sans l'ajouter à Sonarr ou Radarr. Vous pouvez aussi suivre un acteur ou un réalisateur depuis sa page.</p>
     </div>
-    <p v-else-if="data && !items.length" class="muted">Aucun favori avec ces filtres.</p>
+    <p v-else-if="data && data.items.length && !items.length" class="muted">Aucun favori avec ces filtres.</p>
 
     <ul class="list" :class="{ dim: loading }">
       <li v-for="i in items" :key="`${i.type}-${i.tmdbId}`" :class="{ gone: !i.fav }">
@@ -187,6 +225,24 @@ h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 10px; 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .chipbtn .n { opacity: .7; margin-left: 2px; font-variant-numeric: tabular-nums; }
 .auto { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; margin: 4px 0 12px; cursor: pointer; }
+.people { margin: 4px 0 18px; }
+.people h2 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.people h2 .lucide { width: 17px; height: 17px; color: var(--accent); }
+.pscroll { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+.pcard { flex: none; width: 270px; background: var(--panel); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; transition: opacity .2s; }
+.pcard.gone { opacity: .45; }
+.ptop { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.ptop:hover b { color: var(--accent); }
+.pph { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: var(--panel-2); flex: none; display: grid; place-items: center; color: var(--muted); }
+.pmeta { display: flex; flex-direction: column; min-width: 0; }
+.pmeta .muted { font-size: 12.5px; }
+.pworks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; flex: 1; }
+.pworks li { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pworks li:hover { color: var(--accent); }
+.pworks li.nothing { cursor: default; font-size: 12.5px; }
+.pworks .pill { margin-right: 6px; vertical-align: 1px; }
+.pacts { display: flex; gap: 4px; }
+.pacts button { font-size: 12.5px; padding: 5px 8px; }
 .hint { font-size: 13px; margin: 0 0 12px; }
 .empty { text-align: center; padding: 50px 20px; max-width: 460px; margin: 0 auto; }
 .empty .big { width: 46px; height: 46px; color: #ff5c8a; }

@@ -6,7 +6,7 @@ import FavButton from './FavButton.vue';
 
 // Affiche compacte des rangées « Populaires » (rang, badge possédé / disponibilité, note, ajout rapide)
 defineEmits(['open', 'add']);
-const props = defineProps({ item: Object, rank: Number, badge: Object, soon: Boolean });
+const props = defineProps({ item: Object, rank: Number, badge: Object, soon: Boolean, sub: String });
 const broken = ref(false);
 // Le serveur d'images TMDB refuse parfois une rafale de requêtes : on réessaie avant d'abandonner
 const tries = ref(0);
@@ -37,7 +37,7 @@ const brokenLogo = ref(false);
     </div>
     <div class="cap" @click="$emit('open')">
       <span class="t">{{ item.title }}</span>
-      <span class="muted y"><CalendarClock v-if="soon" />{{ soon ? new Date(item.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : item.year }}</span>
+      <span class="muted y"><CalendarClock v-if="soon" />{{ soon ? new Date(item.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : sub || item.year }}</span>
     </div>
   </article>
 </template>
@@ -67,7 +67,7 @@ const brokenLogo = ref(false);
 .cap { display: flex; flex-direction: column; padding: 6px 2px 0; cursor: pointer; }
 .t { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cap:hover .t { color: var(--accent); }
-.y { font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.y { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .y .lucide { width: 12px; height: 12px; margin: 0; }
 
 @media (max-width: 720px) {

@@ -1,10 +1,12 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites } from './api.js';
+import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites, personView } from './api.js';
+import PersonModal from './components/PersonModal.vue';
+import Discover from './components/Discover.vue';
 import Favorites from './components/Favorites.vue';
 import GlobalSearch from './components/GlobalSearch.vue';
 import Streaming from './components/Streaming.vue';
-import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut, Heart } from 'lucide-vue-next';
+import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut, Heart, SlidersHorizontal } from 'lucide-vue-next';
 import Login from './components/Login.vue';
 import Suggestions from './components/Suggestions.vue';
 import Library from './components/Library.vue';
@@ -23,7 +25,7 @@ const tabs = computed(() => [
 // ancien onglet « Téléchargements » → Activité
 const tab = ref(location.hash.slice(1).replace('downloads', 'activity') || 'tv');
 // pages hors barre d'onglets (menu utilisateur)
-const extraPages = ['streaming', 'favorites'];
+const extraPages = ['streaming', 'favorites', 'discover'];
 const current = computed(() => (tabs.value.some((t) => t.key === tab.value) || extraPages.includes(tab.value) ? tab.value : 'tv'));
 const menuOpen = ref(false);
 function closeMenu(e) {
@@ -96,6 +98,7 @@ async function logout() {
           </button>
           <div v-if="menuOpen" class="menu" role="menu">
             <button role="menuitem" :class="{ active: current === 'favorites' }" @click="select('favorites')"><Heart />Mes favoris<span v-if="favorites.count" class="count" :class="{ hot: favorites.alerts }">{{ favorites.alerts ? `${favorites.alerts} nouveau${favorites.alerts > 1 ? 'x' : ''}` : favorites.count }}</span></button>
+            <button role="menuitem" :class="{ active: current === 'discover' }" @click="select('discover')"><SlidersHorizontal />Recherche avancée</button>
             <button role="menuitem" :class="{ active: current === 'streaming' }" @click="select('streaming')"><MonitorPlay />Mes abonnements</button>
             <button v-if="installPrompt" role="menuitem" @click="install(); menuOpen = false"><Smartphone />Installer l'appli</button>
             <button role="menuitem" @click="logout"><LogOut />Déconnexion</button>
@@ -113,7 +116,9 @@ async function logout() {
       <Settings v-if="current === 'settings'" />
       <Streaming v-if="current === 'streaming'" />
       <Favorites v-if="current === 'favorites'" />
+      <Discover v-if="current === 'discover'" />
     </main>
+    <PersonModal v-if="personView.id" />
     <Transition name="fade"><div v-if="notice.text" class="toast notice">{{ notice.text }}<button v-if="notice.action" class="toast-act" @click="notice.action.fn(); notice.text = ''">{{ notice.action.label }}</button></div></Transition>
     <!-- Barre d'onglets sur téléphone -->
     <nav class="tabbar">

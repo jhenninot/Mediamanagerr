@@ -7,7 +7,7 @@ import { request, limiter } from './lib/http.js';
 // (bloqueurs, DNS filtrants, limites de débit…). Cache disque dans DATA_DIR/cache/tmdb.
 
 const ORIGIN = (process.env.TMDB_IMAGE_BASE_URL || 'https://image.tmdb.org/t/p').replace(/\/+$/, '') + '/';
-const SIZES = new Set(['w45', 'w92', 'w154', 'w185', 'w300', 'w342', 'w500', 'w780', 'w1280', 'original']);
+const SIZES = new Set(['w45', 'w92', 'w154', 'w185', 'w300', 'w342', 'h632', 'w500', 'w780', 'w1280', 'original']);
 const FILE = /^[A-Za-z0-9_-]{5,64}\.(jpg|jpeg|png|svg|webp)$/;
 const MAX_FILES = 4000;
 const dir = () => path.join(config.dataDir, 'cache', 'tmdb');

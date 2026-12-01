@@ -27,6 +27,7 @@ import { publicSettings, updateSettings } from './settings.js';
 import { streamingSettings, updateStreaming } from './streaming.js';
 import { popularHome, popularRow } from './popular.js';
 import { searchTitles } from './search.js';
+import { personDetail, follow, unfollow, listFollowed, discover, discoverGenres } from './people.js';
 import { tmdbImage, validImage, contentType } from './images.js';
 import { scanLibrary } from './optimize/scan.js';
 import { status as optimizeStatus, enqueue, jobAction, clearFinished, preview, previewFile } from './optimize/queue.js';
@@ -140,10 +141,39 @@ api.get('/img/:size/:file', async (req, res) => {
 api.get(
   '/search',
   wrap(async (req, res) => {
-    const type = req.query.type && req.query.type !== 'all' ? checkType(req.query.type) : 'all';
+    const type = req.query.type === 'person' ? 'person' : req.query.type && req.query.type !== 'all' ? checkType(req.query.type) : 'all';
     res.json(await searchTitles(req.query.q, req.user, { type, limit: Math.min(Number(req.query.limit) || 12, 20) }));
   }),
 );
+
+// ─── Personnes (acteurs, réalisateurs…) et recherche avancée ───
+
+api.get('/people', wrap(async (req, res) => res.json(await listFollowed(req.user))));
+api.get(
+  '/people/:id',
+  wrap(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!id) return res.status(400).json({ error: 'identifiant invalide' });
+    res.json(await personDetail(id, req.user));
+  }),
+);
+api.post(
+  '/people/:id/follow',
+  wrap(async (req, res) => {
+    const r = await follow(req.user, req.params.id);
+    invalidate(req.user, 'movie');
+    invalidate(req.user, 'tv');
+    res.json(r);
+  }),
+);
+api.delete('/people/:id/follow', (req, res) => {
+  const r = unfollow(req.user, req.params.id);
+  invalidate(req.user, 'movie');
+  invalidate(req.user, 'tv');
+  res.json(r);
+});
+api.get('/discover/genres', wrap(async (_req, res) => res.json(await discoverGenres())));
+api.get('/discover', wrap(async (req, res) => res.json(await discover(req.user, req.query))));
 
 // ─── Favoris (propres à chaque utilisateur) ───
 

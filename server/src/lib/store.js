@@ -101,3 +101,25 @@ export function markLegacyFavoritesDone(by) {
 
 /** Enregistre les modifications faites directement sur les entrées (alertes) */
 export const saveFavorites = () => save();
+
+// Personnes suivies (acteurs, réalisateurs…) : alertes de nouveaux projets
+export function getFollowed(userKey) {
+  const u = userState(userKey);
+  u.people ??= [];
+  return u.people;
+}
+
+export function followPerson(userKey, person) {
+  const list = getFollowed(userKey);
+  if (!list.some((p) => p.id === person.id)) list.unshift(person);
+  save();
+}
+
+export function unfollowPerson(userKey, id) {
+  const u = userState(userKey);
+  const before = getFollowed(userKey).length;
+  u.people = u.people.filter((p) => p.id !== id);
+  if (u.people.length !== before) save();
+}
+
+export const saveFollowed = () => save();

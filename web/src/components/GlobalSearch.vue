@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
-import { api, session, streaming, loadStreaming } from '../api.js';
+import { api, session, streaming, loadStreaming, openPerson, openDiscover } from '../api.js';
 import FavButton from './FavButton.vue';
 import DetailModal from './DetailModal.vue';
 import AddDialog from './AddDialog.vue';
-import { Search, X, Star, Check, Plus, Tv, Clapperboard } from 'lucide-vue-next';
+import { Search, X, Star, Check, Plus, Tv, Clapperboard, User, SlidersHorizontal } from 'lucide-vue-next';
 
 // Recherche libre de films et séries (TMDB), depuis le header
 const q = ref('');
@@ -13,6 +13,7 @@ const mobileOpen = ref(false); // champ déplié sur téléphone
 const loading = ref(false);
 const error = ref('');
 const results = ref([]);
+const people = ref([]);
 const kind = ref('all');
 const active = ref(-1);
 const input = ref(null);
@@ -23,7 +24,11 @@ const refreshKey = ref(0);
 
 const mine = computed(() => new Set(streaming.selected));
 const target = (i) => (i.type === 'tv' ? 'Sonarr' : 'Radarr');
-const shown = computed(() => (kind.value === 'all' ? results.value : results.value.filter((i) => i.type === kind.value)));
+const shown = computed(() => (kind.value === 'all' ? results.value : kind.value === 'person' ? [] : results.value.filter((i) => i.type === kind.value)));
+// personnes : 3 en tête de « Tout », toutes dans l'onglet « Personnes »
+const shownPeople = computed(() => (kind.value === 'all' ? people.value.slice(0, 3) : kind.value === 'person' ? people.value : []));
+// navigation au clavier : personnes puis titres
+const rows = computed(() => [...shownPeople.value.map((x) => ({ person: x })), ...shown.value.map((x) => ({ title: x }))]);
 
 let timer;
 let seq = 0;
@@ -32,6 +37,7 @@ watch(q, (v) => {
   active.value = -1;
   if (v.trim().length < 2) {
     results.value = [];
+    people.value = [];
     error.value = '';
     loading.value = false;
     return;
@@ -45,6 +51,7 @@ async function run(v) {
     const r = await api.search(v.trim());
     if (n !== seq) return; // une frappe plus récente a pris le relais
     results.value = r.items;
+    people.value = r.people || [];
     error.value = '';
     open.value = true;
   } catch (e) {
@@ -67,8 +74,18 @@ function openDetail(i) {
   detail.value = { type: i.type, tmdbId: i.tmdbId };
   open.value = false;
 }
+function showPerson(x) {
+  openPerson(x.id);
+  open.value = false;
+  mobileOpen.value = false;
+}
+function advanced() {
+  open.value = false;
+  mobileOpen.value = false;
+  openDiscover([]);
+}
 function onKey(e) {
-  const n = shown.value.length;
+  const n = rows.value.length;
   if (e.key === 'ArrowDown' && n) {
     e.preventDefault();
     open.value = true;
@@ -77,7 +94,9 @@ function onKey(e) {
     e.preventDefault();
     active.value = (active.value - 1 + n) % n;
   } else if (e.key === 'Enter' && n) {
-    openDetail(shown.value[Math.max(active.value, 0)]);
+    const r = rows.value[Math.max(active.value, 0)];
+    if (r.person) showPerson(r.person);
+    else openDetail(r.title);
   } else if (e.key === 'Escape') {
     if (open.value) open.value = false;
     else close();
@@ -146,7 +165,7 @@ function onAdded() {
         ref="input"
         v-model="q"
         type="search"
-        placeholder="Rechercher un film, une série…"
+        placeholder="Film, série, acteur, réalisateur…"
         aria-label="Rechercher un film ou une série sur TMDB"
         autocomplete="off"
         enterkeyhint="search"
@@ -160,14 +179,28 @@ function onAdded() {
 
     <div v-if="open && q.trim().length >= 2 && !loading || (open && error)" class="drop" role="listbox">
       <div class="tabs">
-        <button :class="{ active: kind === 'all' }" @click="kind = 'all'">Tout <span>{{ results.length }}</span></button>
+        <button :class="{ active: kind === 'all' }" @click="kind = 'all'">Tout <span>{{ results.length + people.length }}</span></button>
         <button :class="{ active: kind === 'tv' }" @click="kind = 'tv'"><Tv />Séries <span>{{ results.filter((i) => i.type === 'tv').length }}</span></button>
         <button :class="{ active: kind === 'movie' }" @click="kind = 'movie'"><Clapperboard />Films <span>{{ results.filter((i) => i.type === 'movie').length }}</span></button>
+        <button :class="{ active: kind === 'person' }" @click="kind = 'person'"><User />Personnes <span>{{ people.length }}</span></button>
       </div>
       <p v-if="error" class="msg error">{{ error }}</p>
-      <p v-else-if="!shown.length" class="msg muted">Aucun résultat pour « {{ q.trim() }} ».</p>
+      <p v-else-if="!rows.length" class="msg muted">Aucun résultat pour « {{ q.trim() }} ».</p>
       <ul v-else>
-        <li v-for="(i, n) in shown" :key="`${i.type}-${i.tmdbId}`" :class="{ active: n === active }" role="option" @mouseenter="active = n">
+        <li v-if="shownPeople.length && kind === 'all'" class="sec">Personnes</li>
+        <li v-for="(x, n) in shownPeople" :key="`p-${x.id}`" :class="{ active: n === active }" role="option" @mouseenter="active = n">
+          <div class="row" @click="showPerson(x)">
+            <img v-if="x.photo" :src="x.photo" alt="" loading="lazy" class="face" @error="x.photo = null" />
+            <div v-else class="face none">{{ x.name.split(' ').map((w) => w[0]).slice(0, 2).join('') }}</div>
+            <div class="meta">
+              <b>{{ x.name }} <span v-if="x.dept" class="role">{{ x.dept }}</span></b>
+              <span v-if="x.knownFor.length" class="muted small">{{ x.knownFor.join(', ') }}</span>
+            </div>
+          </div>
+          <span v-if="x.owned" class="pill own"><Check />{{ x.owned }} dans ma biblio</span>
+        </li>
+        <li v-if="shownPeople.length && shown.length && kind === 'all'" class="sec">Films et séries</li>
+        <li v-for="(i, n) in shown" :key="`${i.type}-${i.tmdbId}`" :class="{ active: n + shownPeople.length === active }" role="option" @mouseenter="active = n + shownPeople.length">
           <div class="row" @click="openDetail(i)">
             <img v-if="i.poster" :src="i.poster.replace('/w342/', '/w154/')" alt="" loading="lazy" class="thumb" @error="i.poster = null" />
             <div v-else class="thumb"></div>
@@ -183,7 +216,7 @@ function onAdded() {
           </div>
         </li>
       </ul>
-      <p class="foot muted">Résultats TMDB · Entrée pour ouvrir la fiche</p>
+      <p class="foot muted"><span>Résultats TMDB · Entrée pour ouvrir</span><button class="ghost adv" @click="advanced"><SlidersHorizontal />Recherche avancée</button></p>
     </div>
 
     <!-- hors du header : son flou d'arrière-plan enfermerait les fenêtres dans sa hauteur -->
@@ -228,7 +261,12 @@ li.active { background: #33384a; }
 .acts { display: flex; align-items: center; gap: 2px; flex: none; }
 .add { padding: 5px 9px; font-size: 12.5px; white-space: nowrap; }
 .msg { padding: 14px 16px; margin: 0; }
-.foot { margin: 0; padding: 6px 12px 8px; font-size: 11.5px; border-top: 1px solid #333949; }
+.foot { margin: 0; padding: 4px 6px 4px 12px; font-size: 11.5px; border-top: 1px solid #333949; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.adv { font-size: 12.5px; padding: 4px 8px; color: var(--accent); }
+.sec { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 8px 8px 2px; }
+.face { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--panel); flex: none; }
+.face.none { display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.role { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #2d2547; color: #b9a6ff; margin-left: 4px; vertical-align: 1px; }
 
 @media (max-width: 720px) {
   .gs { flex: none; min-width: 0; max-width: none; margin-left: auto; }
@@ -242,7 +280,8 @@ li.active { background: #33384a; }
   .gs.m-open .clear, .gs.m-open .mini-spin { right: 78px; }
   .drop { position: fixed; top: 58px; left: 0; right: 0; width: auto; border-radius: 0 0 14px 14px; border-left: 0; border-right: 0; }
   ul { max-height: calc(100vh - 160px); }
-  .foot { display: none; }
+  .foot span { display: none; }
+  .foot { justify-content: flex-end; }
   .add .lbl { display: none; }
   .add .lucide { margin: 0; }
 }

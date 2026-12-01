@@ -18,7 +18,7 @@ export function notify(text, ms = 4500, action = null) {
 }
 
 /** Favoris de l'utilisateur connecté : identifiants (cœurs), nombre, alertes « nouveau sur vos services » */
-export const favorites = reactive({ loaded: false, movie: [], tv: [], count: 0, alerts: 0 });
+export const favorites = reactive({ loaded: false, movie: [], tv: [], count: 0, alerts: 0, people: [] });
 export const isFavorite = (type, tmdbId) => !!favorites[type]?.includes(tmdbId);
 function setFavIds(ids) {
   favorites.movie = ids.movie || [];
@@ -29,11 +29,39 @@ export async function loadFavorites() {
   const r = await api.favoritesSummary();
   setFavIds(r.ids);
   favorites.alerts = r.alerts;
+  favorites.people = r.people || [];
   favorites.loaded = true;
   return r;
 }
 export function resetFavorites() {
-  Object.assign(favorites, { loaded: false, movie: [], tv: [], count: 0, alerts: 0 });
+  Object.assign(favorites, { loaded: false, movie: [], tv: [], count: 0, alerts: 0, people: [] });
+}
+
+/** Personnes suivies (acteurs, réalisateurs…) */
+export const isFollowing = (id) => favorites.people.includes(id);
+export async function toggleFollow(id, name) {
+  const was = isFollowing(id);
+  favorites.people = was ? favorites.people.filter((x) => x !== id) : [id, ...favorites.people];
+  try {
+    await (was ? api.unfollowPerson(id) : api.followPerson(id));
+    notify(was ? `Vous ne suivez plus ${name}` : `Vous suivez ${name} : ses nouveaux projets apparaîtront dans vos favoris`, 4500);
+    return !was;
+  } catch (e) {
+    favorites.people = was ? [id, ...favorites.people] : favorites.people.filter((x) => x !== id);
+    notify(e.message);
+    return was;
+  }
+}
+
+/** Page d'une personne, ouverte depuis n'importe où (recherche, fiche, favoris…) */
+export const personView = reactive({ id: null });
+export const openPerson = (id) => (personView.id = Number(id) || null);
+/** Recherche avancée : personnes à pré-remplir en ouvrant la page */
+export const discoverPreset = reactive({ people: [] });
+export function openDiscover(people = []) {
+  discoverPreset.people = people;
+  personView.id = null;
+  location.hash = 'discover';
 }
 /** Ajoute ou retire un favori (mise à jour immédiate, annulation possible) */
 export async function toggleFavorite(type, tmdbId, { undo = true } = {}) {
@@ -113,6 +141,12 @@ export const api = {
   arrOptions: (service) => call('GET', `/admin/arr-options/${service}`),
   status: () => call('GET', '/status'),
   suggestions: (type, refresh) => call('GET', `/suggestions/${type}${refresh ? '?refresh=1' : ''}`),
+  person: (id) => call('GET', `/people/${id}`),
+  followedPeople: () => call('GET', '/people'),
+  followPerson: (id) => call('POST', `/people/${id}/follow`),
+  unfollowPerson: (id) => call('DELETE', `/people/${id}/follow`),
+  discover: (params) => call('GET', `/discover?${new URLSearchParams(params)}`),
+  discoverGenres: () => call('GET', '/discover/genres'),
   search: (q, type = 'all') => call('GET', `/search?q=${encodeURIComponent(q)}&type=${type}`),
   favorites: () => call('GET', '/favorites'),
   favoritesSummary: () => call('GET', '/favorites/summary'),
