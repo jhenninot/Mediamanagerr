@@ -561,7 +561,8 @@ const tags = (it) => {
           <p class="muted small">{{ custom.targets.length > 1 ? `${custom.targets.length} fichiers · ${custom.targets[0].title}` : `${custom.targets[0].title} ${custom.targets[0].label}` }}</p>
           <div v-for="o in OPTS_UI" :key="o.k" class="r">
             <span>{{ o.label }}</span>
-            <span class="seg2">
+            <span v-if="o.k === 'hdr' && !customHasHdr" class="muted small">Source en SDR : pas de HDR à garder</span>
+            <span v-else class="seg2">
               <button
                 v-for="[v, l] in o.vals"
                 :key="v"
