@@ -113,6 +113,7 @@ export const api = {
   arrOptions: (service) => call('GET', `/admin/arr-options/${service}`),
   status: () => call('GET', '/status'),
   suggestions: (type, refresh) => call('GET', `/suggestions/${type}${refresh ? '?refresh=1' : ''}`),
+  search: (q, type = 'all') => call('GET', `/search?q=${encodeURIComponent(q)}&type=${type}`),
   favorites: () => call('GET', '/favorites'),
   favoritesSummary: () => call('GET', '/favorites/summary'),
   addFavorite: (type, tmdbId) => call('POST', '/favorites', { type, tmdbId }),

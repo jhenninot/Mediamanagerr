@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites } from './api.js';
 import Favorites from './components/Favorites.vue';
+import GlobalSearch from './components/GlobalSearch.vue';
 import Streaming from './components/Streaming.vue';
 import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut, Heart } from 'lucide-vue-next';
 import Login from './components/Login.vue';
@@ -88,6 +89,7 @@ async function logout() {
         <nav>
           <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" :title="t.title || ''" @click="select(t.key)">{{ t.label }}</button>
         </nav>
+        <GlobalSearch />
         <div class="user">
           <button class="ghost who" :class="{ open: menuOpen }" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
             <span :title="session.user.isAdmin ? 'Administrateur Jellyfin' : ''">{{ session.user.name }}</span><Star v-if="session.user.isAdmin" class="star" /><span v-if="favorites.alerts" class="alert-dot" title="Du nouveau dans vos favoris"></span><ChevronDown class="after chev" />

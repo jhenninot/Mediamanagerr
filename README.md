@@ -93,6 +93,10 @@ Les URL doivent être joignables **depuis le conteneur** : utilisez les IP local
 
 Le volume `mediamanagerr-data` (monté sur `/data`) contient les réglages (chiffrés), les sessions et les titres écartés : sauvegardez-le.
 
+## Recherche
+
+Le champ **Rechercher un film, une série…** du header (raccourci `/` ou `Ctrl+K`, icône loupe sur téléphone) interroge TMDB : on y trouve n'importe quel titre, même absent des suggestions et des populaires. Chaque résultat indique s'il est déjà dans Jellyfin / Sonarr / Radarr ou sur vos services, et permet d'ouvrir la fiche, de l'ajouter aux favoris ou à Sonarr / Radarr.
+
 ## Favoris
 
 Chaque utilisateur peut mettre un titre de côté avec le **cœur** (cartes « Pour vous », rangées « Populaires », fiche détaillée), sans l'ajouter à Sonarr / Radarr. La page **Mes favoris** (menu utilisateur) :

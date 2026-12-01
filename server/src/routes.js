@@ -26,6 +26,7 @@ import { requireAuth, requireAdmin } from './auth.js';
 import { publicSettings, updateSettings } from './settings.js';
 import { streamingSettings, updateStreaming } from './streaming.js';
 import { popularHome, popularRow } from './popular.js';
+import { searchTitles } from './search.js';
 import { listFavorites, favoritesSummary, addToFavorites, removeFromFavorites, updateFavPrefs } from './favorites.js';
 
 export const api = Router();
@@ -109,6 +110,15 @@ api.get('/popular/:type', wrap(async (req, res) => res.json(await popularHome(ch
 api.get(
   '/popular/:type/:row',
   wrap(async (req, res) => res.json(await popularRow(checkType(req.params.type), req.params.row, Number(req.query.page) || 1, req.user))),
+);
+
+// ─── Recherche libre (TMDB) ───
+api.get(
+  '/search',
+  wrap(async (req, res) => {
+    const type = req.query.type && req.query.type !== 'all' ? checkType(req.query.type) : 'all';
+    res.json(await searchTitles(req.query.q, req.user, { type, limit: Math.min(Number(req.query.limit) || 12, 20) }));
+  }),
 );
 
 // ─── Favoris (propres à chaque utilisateur) ───
