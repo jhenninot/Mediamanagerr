@@ -110,10 +110,16 @@ async function more() {
 const fullList = computed(() => (full.value ? visible({ ...full.value, page: 1 }, false) : []));
 
 /** Badge de disponibilité, plus compact que celui des cartes « Pour vous » */
-function avail(item) {
+function avail(item, rowKey = '') {
   if (item.owned) return { kind: 'own', label: item.owned };
   const s = item.watch?.stream || [];
-  const have = s.find((p) => props.mine.has(p.key));
+  // dans « Populaire sur X », on montre X en priorité
+  const prefer = rowKey.startsWith('p-') ? rowKey.slice(2) : '';
+  const have = s.find((p) => p.key === prefer && props.mine.has(p.key)) || s.find((p) => props.mine.has(p.key));
+  if (!have && prefer) {
+    const own = s.find((p) => p.key === prefer);
+    if (own) return { kind: 'other', label: `Sur ${own.name}`, logo: own.logo };
+  }
   if (have) return { kind: 'have', label: `${have.free ? 'Gratuit sur' : 'Sur'} ${have.name}`, logo: have.logo };
   if (s.length) return { kind: 'other', label: `Sur ${s[0].name}` };
   if (item.watch?.rent) return { kind: 'other', label: 'Location / achat' };
@@ -187,7 +193,7 @@ defineExpose({ reload: load, markOwned });
             </div>
           </header>
           <div :ref="(el) => (scrollers.explored = el)" class="strip">
-            <PosterTile v-for="{ item } in visible(explored, true)" :key="item.tmdbId" :item="item" :badge="avail(item)" :soon="soon(item)" @open="emit('open', item)" @add="emit('add', item)" />
+            <PosterTile v-for="{ item } in visible(explored, true)" :key="item.tmdbId" :item="item" :badge="avail(item, explored.key)" :soon="soon(item)" @open="emit('open', item)" @add="emit('add', item)" />
             <p v-if="!visible(explored, true).length" class="muted empty">Tout est masqué par vos filtres.</p>
           </div>
         </section>
@@ -215,7 +221,7 @@ defineExpose({ reload: load, markOwned });
                 {{ year(item) }}<template v-if="soon(item)"> · sortie le {{ frDate(item.date) }}</template><template v-if="item.genres?.length"> · {{ item.genres.slice(0, 2).join(', ') }}</template>
                 <template v-if="item.rating"> · <Star class="fill star" /> {{ item.rating }}</template>
               </span>
-              <span v-if="avail(item)" class="pill" :class="avail(item).kind"><Check v-if="avail(item).kind === 'own'" /><img v-else-if="avail(item).logo" :src="avail(item).logo" alt="" />{{ avail(item).label }}</span>
+              <span v-if="avail(item, full.key)" class="pill" :class="avail(item, full.key).kind"><Check v-if="avail(item, full.key).kind === 'own'" /><img v-else-if="avail(item, full.key).logo" :src="avail(item, full.key).logo" alt="" />{{ avail(item, full.key).label }}</span>
             </div>
             <div class="acts">
               <button class="icon-only ghost" title="Voir la fiche" @click="emit('open', item)"><Info /></button>
