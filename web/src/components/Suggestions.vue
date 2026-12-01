@@ -4,7 +4,8 @@ import { api, streaming, loadStreaming, saveStreaming } from '../api.js';
 import SuggestionCard from './SuggestionCard.vue';
 import AddDialog from './AddDialog.vue';
 import DetailModal from './DetailModal.vue';
-import { RefreshCw, TriangleAlert, MonitorPlay } from 'lucide-vue-next';
+import Popular from './Popular.vue';
+import { RefreshCw, TriangleAlert, MonitorPlay, Sparkles, Flame } from 'lucide-vue-next';
 
 const props = defineProps({ type: { type: String, required: true } });
 const isTv = computed(() => props.type === 'tv');
@@ -22,6 +23,26 @@ const adding = ref(null);
 const detail = ref(null); // fiche ouverte : { tmdbId, because }
 const refreshKey = ref(0);
 const toast = ref('');
+const popularRef = ref(null);
+
+// « Pour vous » (suggestions personnalisées) ou « Populaires en France »
+const MODE_KEY = 'mm-suggest-mode';
+const mode = ref(readMode());
+function readMode() {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'popular' ? 'popular' : 'foryou';
+  } catch {
+    return 'foryou';
+  }
+}
+function setMode(m) {
+  mode.value = m;
+  try {
+    localStorage.setItem(MODE_KEY, m);
+  } catch {}
+  if (m === 'foryou' && !data.value && !loading.value) load();
+}
+const popular = computed(() => mode.value === 'popular');
 
 async function load(refresh = false) {
   loading.value = true;
@@ -35,7 +56,7 @@ async function load(refresh = false) {
   }
 }
 onMounted(() => {
-  load();
+  if (!popular.value) load();
   loadStreaming().catch(() => {});
 });
 
@@ -89,6 +110,7 @@ async function dismiss(item) {
 function onAdded(item, result) {
   // la fenêtre reste ouverte pour proposer « Ouvrir dans Sonarr / Radarr »
   remove(item);
+  popularRef.value?.markOwned(item.tmdbId, `Dans ${target.value}`);
   refreshKey.value++; // met à jour la fiche ouverte (« Ouvrir dans … »)
 }
 
@@ -111,9 +133,15 @@ const since = computed(() =>
 
 <template>
   <section>
+    <div class="modebar">
+      <div class="seg mode">
+        <button :class="{ active: !popular }" @click="setMode('foryou')"><Sparkles />Pour vous</button>
+        <button :class="{ active: popular }" @click="setMode('popular')"><Flame />Populaires<span class="long">&nbsp;en France</span></button>
+      </div>
+    </div>
     <div class="toolbar">
-      <h1>{{ isTv ? 'Séries à découvrir' : 'Films à découvrir' }}</h1>
-      <div class="filters">
+      <h1>{{ popular ? (isTv ? 'Séries populaires en France' : 'Films populaires en France') : isTv ? 'Séries à découvrir' : 'Films à découvrir' }}</h1>
+      <div v-if="!popular" class="filters">
         <input v-model="query" type="search" placeholder="Rechercher…" />
         <select v-model="genre">
           <option value="">Tous les genres</option>
@@ -142,8 +170,9 @@ const since = computed(() =>
         <button :class="{ active: streaming.filter === 'on' }" @click="setFilter('on')"><span class="long">Sur mes services</span><span class="short">Dispo</span></button>
       </div>
       <a href="#streaming" class="small" @click.prevent="goStreaming">{{ streaming.configured ? `${streaming.selected.length} service${streaming.selected.length > 1 ? 's' : ''} · modifier` : 'Indiquer mes abonnements' }}</a>
-      <span v-if="hiddenByStreaming" class="muted small">· {{ hiddenByStreaming }} masqué{{ hiddenByStreaming > 1 ? 's' : '' }} {{ streaming.filter === 'off' ? '(déjà sur vos services)' : '(pas sur vos services)' }}</span>
+      <span v-if="hiddenByStreaming && !popular" class="muted small">· {{ hiddenByStreaming }} masqué{{ hiddenByStreaming > 1 ? 's' : '' }} {{ streaming.filter === 'off' ? '(déjà sur vos services)' : '(pas sur vos services)' }}</span>
     </div>
+    <template v-if="!popular">
     <div v-if="data" class="meta muted">
       Calculé le {{ since }} · {{ data.stats.history }} {{ isTv ? 'séries vues' : 'films vus' }} ·
       {{ data.stats.owned }} titres exclus (déjà possédés, vus ou écartés) ·
@@ -174,6 +203,9 @@ const since = computed(() =>
         @open="detail = { tmdbId: item.tmdbId, because: item.because }"
       />
     </div>
+    </template>
+
+    <Popular v-else ref="popularRef" :type="type" :target="target" :mine="mine" :filter="streaming.filter" @open="(i) => (detail = { tmdbId: i.tmdbId, because: [] })" @add="(i) => (adding = i)" />
 
     <DetailModal
       v-if="detail"
@@ -192,7 +224,9 @@ const since = computed(() =>
 </template>
 
 <style scoped>
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 8px; }
+.modebar { margin: 18px 0 0; }
+.mode button { display: inline-flex; align-items: center; font-weight: 600; padding: 6px 14px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 8px; }
 h1 { font-size: 22px; margin: 0; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .filters input { width: 170px; }
@@ -212,6 +246,9 @@ h1 { font-size: 22px; margin: 0; }
 .fade-enter-active, .fade-leave-active { transition: opacity .3s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 @media (max-width: 520px) {
+  .mode { width: 100%; }
+  .mode button { flex: 1; justify-content: center; padding: 7px 6px; }
+  h1 { font-size: 19px; }
   .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .filters input { width: 100%; }
 }

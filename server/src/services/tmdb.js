@@ -20,6 +20,8 @@ function call(pathname, params = {}) {
 }
 
 export const tmdb = {
+  /** Appel générique (listes, découverte) */
+  get: (pathname, params) => call(pathname, params),
   ping: () => call('/configuration'),
   details: (type, id) => call(`/${type}/${id}`, { append_to_response: 'external_ids' }),
   /** Fiche complète en un seul appel (casting, vidéos, recommandations, plateformes, âge conseillé) */

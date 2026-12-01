@@ -148,3 +148,29 @@ export function dropFromCache(user, type, tmdbId, { allUsers = false } = {}) {
     }
   }
 }
+
+// ─── Titres déjà possédés ou vus (pour l'écran « Populaires ») ───
+
+const ownedCache = new TtlCache(10 * 60 * 1000);
+
+/** Map tmdbId → libellé (« Dans Radarr », « Dans Jellyfin », « Déjà vu ») pour un utilisateur */
+export function ownedMap(type, user) {
+  return ownedCache.wrap(`${user.key}:${type}`, async () => {
+    const warnings = [];
+    const arrName = type === 'movie' ? 'Radarr' : 'Sonarr';
+    const [history, jfLibrary, arrLibrary] = await Promise.all([
+      safe('Jellyfin (historique)', () => jellyfin.history(user.jellyfin), warnings),
+      safe('Jellyfin (bibliothèque)', () => jellyfin.library(user.jellyfin), warnings),
+      type === 'movie'
+        ? isConfigured.radarr() ? safe('Radarr', () => radarr.library(), warnings) : []
+        : isConfigured.sonarr() ? safe('Sonarr', () => sonarr.library(), warnings) : [],
+    ]);
+    const [h, jf, arr] = await Promise.all([withTmdbIds(history, type), withTmdbIds(jfLibrary, type), withTmdbIds(arrLibrary, type)]);
+    const map = new Map();
+    for (const i of h) map.set(i.tmdbId, 'Déjà vu');
+    for (const i of jf) map.set(i.tmdbId, 'Dans Jellyfin');
+    for (const i of arr) map.set(i.tmdbId, `Dans ${arrName}`);
+    return map;
+  });
+}
+export const invalidateOwned = () => ownedCache.clear();

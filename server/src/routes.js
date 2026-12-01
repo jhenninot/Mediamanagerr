@@ -20,11 +20,12 @@ import {
   coverDiagnostic,
   releases,
 } from './library.js';
-import { getSuggestions, dropFromCache, invalidate } from './suggestions.js';
+import { getSuggestions, dropFromCache, invalidate, invalidateOwned } from './suggestions.js';
 import { dismiss, undismissAll } from './lib/store.js';
 import { requireAuth, requireAdmin } from './auth.js';
 import { publicSettings, updateSettings } from './settings.js';
 import { streamingSettings, updateStreaming } from './streaming.js';
+import { popularHome, popularRow } from './popular.js';
 
 export const api = Router();
 api.use(requireAuth);
@@ -101,6 +102,14 @@ api.delete(
   }),
 );
 
+// ─── Populaires en France ───
+
+api.get('/popular/:type', wrap(async (req, res) => res.json(await popularHome(checkType(req.params.type), req.user))));
+api.get(
+  '/popular/:type/:row',
+  wrap(async (req, res) => res.json(await popularRow(checkType(req.params.type), req.params.row, Number(req.query.page) || 1, req.user))),
+);
+
 // ─── Abonnements streaming (propres à chaque utilisateur) ───
 
 api.get('/streaming', wrap(async (req, res) => res.json(await streamingSettings(req.user))));
@@ -148,6 +157,7 @@ api.post(
     dropFromCache(req.user, type, id, { allUsers: true });
     invalidateLibraries();
     invalidateLibraryCache();
+    invalidateOwned();
     res.json(result);
   }),
 );
@@ -204,6 +214,7 @@ api.post(
     if (action === 'delete') {
       invalidateLibraries();
       invalidate();
+      invalidateOwned();
     }
     res.json(result);
   }),

@@ -1,0 +1,288 @@
+<script setup>
+import { ref, reactive, computed, onMounted, watch } from 'vue';
+import { api, session } from '../api.js';
+import PosterTile from './PosterTile.vue';
+import { ChevronLeft, ChevronRight, Compass, TriangleAlert, X, Star, Plus, Info, Check } from 'lucide-vue-next';
+
+// Écran « Populaires en France » : rangées défilantes, Explorer et liste « Tout voir »
+const props = defineProps({
+  type: { type: String, required: true },
+  target: String,
+  mine: { type: Set, default: () => new Set() },
+  filter: { type: String, default: 'all' }, // filtre « Mes services » partagé avec « Pour vous »
+});
+const emit = defineEmits(['open', 'add']);
+
+const home = ref(null);
+const loading = ref(false);
+const error = ref('');
+const hideOwned = ref(readPref());
+const explored = ref(null); // rangée d'Explorer affichée
+const exploring = ref('');
+const full = ref(null); // liste « Tout voir » : { key, title, subtitle, rank, page, totalPages, items }
+const fullLoading = ref(false);
+const badThumb = reactive(new Set());
+
+function readPref() {
+  try {
+    return localStorage.getItem('mm-hide-owned') !== '0';
+  } catch {
+    return true;
+  }
+}
+watch(hideOwned, (v) => {
+  try {
+    localStorage.setItem('mm-hide-owned', v ? '1' : '0');
+  } catch {}
+});
+
+async function load() {
+  loading.value = true;
+  error.value = '';
+  try {
+    home.value = await api.popular(props.type);
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(load);
+
+const onMine = (i) => !!i.watch?.stream?.some((p) => props.mine.has(p.key));
+/** Garde le rang d'origine, puis applique « Masquer ce que j'ai déjà » et le filtre « Mes services » */
+function visible(row, limit) {
+  let list = row.items.map((item, n) => ({ item, rank: row.rank ? (row.page - 1) * 20 + n + 1 : null }));
+  if (row.rank && limit) list = list.slice(0, 10);
+  if (hideOwned.value) list = list.filter(({ item }) => !item.owned);
+  if (props.filter === 'off') list = list.filter(({ item }) => !onMine(item));
+  else if (props.filter === 'on') list = list.filter(({ item }) => onMine(item));
+  return list;
+}
+const hiddenCount = (row) => (row.rank ? Math.min(row.items.length, 10) : row.items.length) - visible(row, true).length;
+
+const scrollers = reactive({});
+function scroll(key, dir) {
+  const el = scrollers[key];
+  if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
+}
+
+async function explore(key) {
+  if (exploring.value) return;
+  if (explored.value?.key === key) {
+    explored.value = null;
+    return;
+  }
+  exploring.value = key;
+  try {
+    explored.value = await api.popularRow(props.type, key, 1);
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    exploring.value = '';
+  }
+}
+
+function openAll(row) {
+  full.value = { ...row, items: [...row.items] };
+  document.body.style.overflow = 'hidden';
+}
+function closeAll() {
+  full.value = null;
+  document.body.style.overflow = '';
+}
+async function more() {
+  const f = full.value;
+  if (!f || fullLoading.value || f.page >= f.totalPages) return;
+  fullLoading.value = true;
+  try {
+    const next = await api.popularRow(props.type, f.key, f.page + 1);
+    const seen = new Set(f.items.map((i) => i.tmdbId));
+    f.items.push(...next.items.filter((i) => !seen.has(i.tmdbId)));
+    f.page = next.page;
+    f.totalPages = next.totalPages;
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    fullLoading.value = false;
+  }
+}
+const fullList = computed(() => (full.value ? visible({ ...full.value, page: 1 }, false) : []));
+
+/** Badge de disponibilité, plus compact que celui des cartes « Pour vous » */
+function avail(item) {
+  if (item.owned) return { kind: 'own', label: item.owned };
+  const s = item.watch?.stream || [];
+  const have = s.find((p) => props.mine.has(p.key));
+  if (have) return { kind: 'have', label: `${have.free ? 'Gratuit sur' : 'Sur'} ${have.name}`, logo: have.logo };
+  if (s.length) return { kind: 'other', label: `Sur ${s[0].name}` };
+  if (item.watch?.rent) return { kind: 'other', label: 'Location / achat' };
+  return null;
+}
+const year = (i) => i.year || (i.date ? i.date.slice(0, 4) : '');
+const soon = (i) => i.date && i.date > new Date().toISOString().slice(0, 10);
+const frDate = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+/** Après un ajout : le titre passe « Dans Sonarr / Radarr » partout où il apparaît */
+function markOwned(tmdbId, label) {
+  const rows = [...(home.value?.rows || []), explored.value, full.value].filter(Boolean);
+  for (const r of rows) for (const i of r.items) if (i.tmdbId === tmdbId) i.owned = label;
+}
+defineExpose({ reload: load, markOwned });
+</script>
+
+<template>
+  <div class="popular">
+    <label class="hide-owned">
+      <button class="toggle" :class="{ on: hideOwned }" role="switch" :aria-checked="hideOwned" @click="hideOwned = !hideOwned"></button>
+      <span>Masquer ce que j'ai déjà <span class="muted">(vu, dans Jellyfin ou dans {{ target }})</span></span>
+    </label>
+
+    <div v-if="loading && !home" class="spinner"></div>
+    <p v-else-if="error && !home" class="error"><TriangleAlert /> {{ error }}</p>
+
+    <template v-if="home">
+      <section v-for="row in home.rows" :key="row.key" class="row">
+        <header>
+          <div>
+            <h2>{{ row.title }}</h2>
+            <span class="muted sub">{{ row.subtitle }}<template v-if="hiddenCount(row)"> · {{ hiddenCount(row) }} masqué{{ hiddenCount(row) > 1 ? 's' : '' }}</template></span>
+          </div>
+          <div class="nav">
+            <button class="icon-only ghost arrow" title="Précédent" @click="scroll(row.key, -1)"><ChevronLeft /></button>
+            <button class="icon-only ghost arrow" title="Suivant" @click="scroll(row.key, 1)"><ChevronRight /></button>
+            <a href="#" class="all" @click.prevent="openAll(row)">Tout voir</a>
+          </div>
+        </header>
+        <div :ref="(el) => (scrollers[row.key] = el)" class="strip" :class="{ ranked: row.rank }">
+          <PosterTile
+            v-for="{ item, rank } in visible(row, true)"
+            :key="item.tmdbId"
+            :item="item"
+            :rank="rank"
+            :badge="avail(item)"
+            :soon="soon(item)"
+            @open="emit('open', item)"
+            @add="emit('add', item)"
+          />
+          <p v-if="!visible(row, true).length" class="muted empty">Tout est masqué par vos filtres.</p>
+        </div>
+      </section>
+
+      <section class="explore">
+        <h2><Compass />Explorer</h2>
+        <div class="chips">
+          <button v-for="c in home.explore" :key="c.key" class="chipbtn" :class="{ active: explored?.key === c.key }" :disabled="exploring === c.key" @click="explore(c.key)">{{ c.title }}</button>
+        </div>
+        <div v-if="exploring" class="spinner small"></div>
+        <section v-else-if="explored" class="row">
+          <header>
+            <div>
+              <h2>{{ explored.title }}</h2>
+              <span class="muted sub">{{ explored.subtitle }}</span>
+            </div>
+            <div class="nav">
+              <button class="icon-only ghost arrow" title="Précédent" @click="scroll('explored', -1)"><ChevronLeft /></button>
+              <button class="icon-only ghost arrow" title="Suivant" @click="scroll('explored', 1)"><ChevronRight /></button>
+              <a href="#" class="all" @click.prevent="openAll(explored)">Tout voir</a>
+            </div>
+          </header>
+          <div :ref="(el) => (scrollers.explored = el)" class="strip">
+            <PosterTile v-for="{ item } in visible(explored, true)" :key="item.tmdbId" :item="item" :badge="avail(item)" :soon="soon(item)" @open="emit('open', item)" @add="emit('add', item)" />
+            <p v-if="!visible(explored, true).length" class="muted empty">Tout est masqué par vos filtres.</p>
+          </div>
+        </section>
+      </section>
+    </template>
+
+    <!-- Liste complète, classée -->
+    <div v-if="full" class="backdrop" @click.self="closeAll">
+      <div class="sheet" role="dialog" aria-modal="true">
+        <header class="sheet-head">
+          <div>
+            <h2>{{ full.title }}</h2>
+            <span class="muted sub">{{ full.subtitle }}</span>
+          </div>
+          <button class="icon-only ghost" title="Fermer" @click="closeAll"><X /></button>
+        </header>
+        <ol class="list">
+          <li v-for="({ item, rank }, n) in fullList" :key="item.tmdbId">
+            <span class="num">{{ rank || n + 1 }}</span>
+            <img v-if="item.poster && !badThumb.has(item.tmdbId)" :src="item.poster" alt="" loading="lazy" class="thumb" @click="emit('open', item)" @error="badThumb.add(item.tmdbId)" />
+            <div class="thumb" v-else></div>
+            <div class="meta" @click="emit('open', item)">
+              <b class="ttl">{{ item.title }}</b>
+              <span class="muted small">
+                {{ year(item) }}<template v-if="soon(item)"> · sortie le {{ frDate(item.date) }}</template><template v-if="item.genres?.length"> · {{ item.genres.slice(0, 2).join(', ') }}</template>
+                <template v-if="item.rating"> · <Star class="fill star" /> {{ item.rating }}</template>
+              </span>
+              <span v-if="avail(item)" class="pill" :class="avail(item).kind"><Check v-if="avail(item).kind === 'own'" /><img v-else-if="avail(item).logo" :src="avail(item).logo" alt="" />{{ avail(item).label }}</span>
+            </div>
+            <div class="acts">
+              <button class="icon-only ghost" title="Voir la fiche" @click="emit('open', item)"><Info /></button>
+              <button v-if="session.permissions.canAdd && !item.owned" class="primary addbtn" :title="`Ajouter à ${target}`" @click="emit('add', item)"><Plus /><span class="lbl">{{ target }}</span></button>
+            </div>
+          </li>
+        </ol>
+        <p v-if="!fullList.length && !fullLoading" class="muted pad">Tout est masqué par vos filtres.</p>
+        <div class="pad center">
+          <div v-if="fullLoading" class="spinner small"></div>
+          <button v-else-if="full.page < full.totalPages" @click="more">Afficher plus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.hide-owned { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; margin: 0 0 6px; cursor: pointer; }
+.row { margin: 18px 0 8px; }
+.row header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+h2 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 8px; }
+h2 .lucide { color: var(--accent); }
+.sub { font-size: 13px; }
+.nav { display: flex; align-items: center; gap: 2px; flex: none; }
+.arrow { padding: 5px; }
+.all { font-size: 14px; font-weight: 600; margin-left: 8px; white-space: nowrap; }
+.strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 10px; scrollbar-width: thin; }
+.strip > * { scroll-snap-align: start; }
+.strip.ranked { gap: 6px; }
+.empty { padding: 30px 0; }
+.explore { margin-top: 28px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.spinner.small { width: 22px; height: 22px; margin: 20px auto; }
+
+.backdrop { position: fixed; inset: 0; z-index: 30; background: #000b; display: flex; justify-content: center; align-items: flex-start; padding: 32px 16px; overflow-y: auto; }
+.sheet { width: 100%; max-width: 760px; background: var(--panel); border-radius: 16px; box-shadow: 0 20px 60px #000c; }
+.sheet-head { position: sticky; top: 0; z-index: 2; background: var(--panel); border-radius: 16px 16px 0 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 18px 12px 22px; border-bottom: 1px solid #2c303b; }
+.list { list-style: none; margin: 0; padding: 6px 10px; }
+.list li { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; }
+.list li:hover { background: var(--panel-2); }
+.num { width: 30px; text-align: right; font-size: 20px; font-weight: 800; color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+.thumb { width: 54px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--panel-2); flex: none; cursor: pointer; }
+.meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+.ttl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.small { font-size: 12.5px; }
+.star { color: var(--accent); width: 12px; height: 12px; }
+.pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--panel-2); color: #c9cdd8; }
+.pill img { width: 16px; height: 16px; border-radius: 4px; }
+.pill .lucide { width: 13px; height: 13px; margin: 0; }
+.pill.own { background: #123d2b; color: var(--ok); }
+.pill.have { background: #0008; color: var(--text); }
+.acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.addbtn { white-space: nowrap; padding: 6px 10px; font-size: 13px; }
+.pad { padding: 12px 22px 20px; }
+.center { text-align: center; }
+
+@media (max-width: 720px) {
+  .arrow { display: none; }
+  .backdrop { padding: 0; }
+  .sheet { border-radius: 0; min-height: 100%; }
+  .sheet-head { border-radius: 0; }
+  .list { padding: 4px; }
+  .list li { gap: 10px; padding: 8px 6px; }
+  .num { width: 24px; font-size: 17px; }
+  .addbtn { padding: 7px 9px; }
+  .addbtn .lbl { display: none; }
+  .addbtn .lucide { margin: 0; }
+}
+</style>

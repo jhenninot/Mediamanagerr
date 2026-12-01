@@ -1,0 +1,122 @@
+import { config, isConfigured } from './config.js';
+import { tmdb, IMG } from './services/tmdb.js';
+import { formatItem } from './recommender.js';
+import { watchInfo, providerCatalog, streamingSettings } from './streaming.js';
+import { ownedMap } from './suggestions.js';
+
+// Écran « Populaires en France » : rangées construites à partir des listes et de la découverte TMDB
+
+const STREAM = { watch_region: config.region, with_watch_monetization_types: 'flatrate|free|ads' };
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+
+const GENRES = {
+  movie: [
+    ['comedy', 'Comédies', 35],
+    ['thriller', 'Thrillers', 53],
+    ['crime', 'Policiers', 80],
+    ['scifi', 'Science-fiction', 878],
+    ['animation', 'Animation', 16],
+    ['documentary', 'Documentaires', 99],
+    ['horror', 'Horreur', 27],
+  ],
+  tv: [
+    ['crime', 'Policières', 80],
+    ['drama', 'Drames', 18],
+    ['comedy', 'Comédies', 35],
+    ['scifi', 'Science-fiction et fantastique', 10765],
+    ['animation', 'Animation', 16],
+    ['documentary', 'Documentaires', 99],
+  ],
+};
+// Grands services proposés dans Explorer quand on n'y est pas abonné
+const BIG = ['netflix', 'amazon prime video', 'disney plus', 'canal+', 'apple tv+', 'apple tv plus', 'max', 'paramount plus', 'france tv', 'arte'];
+
+/** Toutes les rangées possibles pour un type, selon les abonnements de l'utilisateur */
+async function rowDefs(type, user) {
+  const isMovie = type === 'movie';
+  const label = isMovie ? 'films' : 'séries';
+  const [catalog, settings] = await Promise.all([providerCatalog(), streamingSettings(user)]);
+  const mine = new Set(settings.selected);
+  const prov = (p) => ({
+    title: `Populaire sur ${p.name}`,
+    subtitle: mine.has(p.key) ? 'dans vos abonnements' : '',
+    path: `/discover/${type}`,
+    params: { ...STREAM, with_watch_providers: p.ids.join('|'), sort_by: 'popularity.desc' },
+  });
+
+  const defs = new Map();
+  defs.set('top', isMovie
+    ? { title: 'Top 10 en France', subtitle: 'les films les plus populaires du moment', path: '/movie/popular', params: { region: config.region }, rank: true }
+    : { title: 'Top 10 en France', subtitle: 'les séries les plus populaires en streaming', path: '/discover/tv', params: { ...STREAM, sort_by: 'popularity.desc' }, rank: true });
+  defs.set('fresh', isMovie
+    ? { title: 'Au cinéma en ce moment', subtitle: 'à l\'affiche en France', path: '/movie/now_playing', params: { region: config.region } }
+    : { title: 'Nouveautés en streaming', subtitle: 'lancées ces trois derniers mois', path: '/discover/tv', params: { ...STREAM, 'first_air_date.gte': daysAgo(90), sort_by: 'popularity.desc' } });
+  const subs = catalog.filter((p) => mine.has(p.key) && !p.free).slice(0, 4);
+  for (const p of subs) defs.set(`p-${p.key}`, prov(p));
+  defs.set('best', { title: 'Les mieux notés', subtitle: 'de tous les temps', path: `/${type}/top_rated`, params: isMovie ? { region: config.region } : {} });
+
+  // Explorer (à la demande)
+  const explore = [];
+  const add = (key, def) => {
+    defs.set(key, def);
+    explore.push(key);
+  };
+  add('french', { title: isMovie ? 'Films français' : 'Séries françaises', subtitle: 'les plus populaires', path: `/discover/${type}`, params: { with_origin_country: 'FR', sort_by: 'popularity.desc', 'vote_count.gte': 20 } });
+  if (isMovie) {
+    add('upcoming', { title: 'Prochainement au cinéma', subtitle: 'sorties à venir en France', path: '/movie/upcoming', params: { region: config.region } });
+    add('streamnew', { title: 'Nouveautés en streaming', subtitle: 'sorties récentes sur les plateformes', path: '/discover/movie', params: { ...STREAM, 'primary_release_date.gte': daysAgo(180), sort_by: 'popularity.desc' } });
+  }
+  for (const p of catalog.filter((p) => BIG.includes(p.key) && !subs.includes(p)).slice(0, 5)) add(`p-${p.key}`, prov(p));
+  for (const [key, name, id] of GENRES[type]) add(`g-${key}`, { title: name, subtitle: `${label} populaires`, path: `/discover/${type}`, params: { with_genres: id, sort_by: 'popularity.desc', 'vote_count.gte': 100 } });
+
+  const home = ['top', 'fresh', ...subs.map((p) => `p-${p.key}`), 'best'];
+  return { defs, home, explore };
+}
+
+async function genreNames(type) {
+  try {
+    const r = await tmdb.genres(type);
+    return Object.fromEntries((r.genres || []).map((g) => [g.id, g.name]));
+  } catch {
+    return {};
+  }
+}
+
+async function loadRow(type, key, def, page, ctx) {
+  const r = await tmdb.get(def.path, { ...def.params, page });
+  const results = (r.results || []).filter((x) => x.poster_path);
+  const items = results.map((x) => formatItem(type, x, { genres: ctx.genres, img: IMG }));
+  const watch = await Promise.all(items.map((i) => watchInfo(type, i.tmdbId)));
+  items.forEach((i, n) => {
+    i.watch = watch[n];
+    i.owned = ctx.owned.get(i.tmdbId) || null;
+    i.date = results[n].release_date || results[n].first_air_date || null;
+  });
+  return { key, title: def.title, subtitle: def.subtitle, rank: !!def.rank, page, totalPages: Math.min(r.total_pages || 1, 20), items };
+}
+
+async function context(type, user) {
+  const [genres, owned] = await Promise.all([genreNames(type), ownedMap(type, user).catch(() => new Map())]);
+  return { genres, owned };
+}
+
+function checkTmdb() {
+  if (!isConfigured.tmdb()) throw new Error('Clé API TMDB manquante : un administrateur doit la renseigner dans Réglages');
+}
+
+/** Rangées de l'accueil « Populaires » + liste des catégories d'Explorer */
+export async function popularHome(type, user) {
+  checkTmdb();
+  const [{ defs, home, explore }, ctx] = await Promise.all([rowDefs(type, user), context(type, user)]);
+  const rows = (await Promise.all(home.map((k) => loadRow(type, k, defs.get(k), 1, ctx).catch(() => null)))).filter((r) => r?.items.length);
+  return { type, rows, explore: explore.map((k) => ({ key: k, title: defs.get(k).title })) };
+}
+
+/** Une rangée, page par page (« Tout voir », Explorer) */
+export async function popularRow(type, key, page, user) {
+  checkTmdb();
+  const { defs } = await rowDefs(type, user);
+  const def = defs.get(key);
+  if (!def) throw Object.assign(new Error('Catégorie inconnue'), { status: 400 });
+  return loadRow(type, key, def, Math.min(Math.max(page, 1), 20), await context(type, user));
+}

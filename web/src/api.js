@@ -72,6 +72,8 @@ export const api = {
   arrOptions: (service) => call('GET', `/admin/arr-options/${service}`),
   status: () => call('GET', '/status'),
   suggestions: (type, refresh) => call('GET', `/suggestions/${type}${refresh ? '?refresh=1' : ''}`),
+  popular: (type) => call('GET', `/popular/${type}`),
+  popularRow: (type, row, page = 1) => call('GET', `/popular/${type}/${encodeURIComponent(row)}?page=${page}`),
   details: (type, id) => call('GET', `/details/${type}/${id}`),
   options: (type) => call('GET', `/options/${type}`),
   add: (type, id, opts) => call('POST', `/add/${type}/${id}`, opts),

@@ -93,6 +93,15 @@ Les URL doivent être joignables **depuis le conteneur** : utilisez les IP local
 
 Le volume `mediamanagerr-data` (monté sur `/data`) contient les réglages (chiffrés), les sessions et les titres écartés : sauvegardez-le.
 
+## Populaires en France
+
+En haut des onglets Séries et Films, l'interrupteur **Pour vous / Populaires en France** affiche ce qui marche en France, sans lien avec vos goûts (données TMDB, région `REGION`) :
+
+- **Top 10 en France**, **Au cinéma en ce moment** (films) ou **Nouveautés en streaming** (séries), **Populaire sur** chacun de vos services (jusqu'à 4), **Les mieux notés** ;
+- **Explorer** : films / séries françaises, prochainement au cinéma, autres plateformes, genres ;
+- **Tout voir** ouvre la liste complète, classée, avec ajout direct à Sonarr / Radarr ;
+- **Masquer ce que j'ai déjà** (vu, dans Jellyfin ou dans Sonarr / Radarr) et le filtre **Mes services** s'appliquent à toutes les rangées.
+
 ## Comment sont calculées les suggestions
 
 1. **Profil** : chaque titre vu reçoit un poids. Série : 1 + nombre d'épisodes vus / 8 (plafonné à +3). Film : 2 (+ revisionnages). Bonus de récence (jusqu'à +1 si vu dans les 30 derniers jours), +2 si favori. Les titres de `FAVORITE_*` pèsent 4, ceux présents seulement dans la bibliothèque 0,6. On garde les `MAX_SEEDS` plus lourds.

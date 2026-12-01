@@ -27,8 +27,9 @@ export async function providerCatalog() {
     const variant = VARIANT.test(p.provider_name);
     const cur = map.get(key);
     if (!cur) {
-      map.set(key, { key, name: variant ? p.provider_name.replace(VARIANT, '') : p.provider_name, logo: logo(p.logo_path), priority, free: FREE.test(p.provider_name) });
+      map.set(key, { key, ids: [p.provider_id], name: variant ? p.provider_name.replace(VARIANT, '') : p.provider_name, logo: logo(p.logo_path), priority, free: FREE.test(p.provider_name) });
     } else {
+      if (!cur.ids.includes(p.provider_id)) cur.ids.push(p.provider_id);
       cur.priority = Math.min(cur.priority, priority);
       if (!variant && cur.name !== p.provider_name) {
         cur.name = p.provider_name;
