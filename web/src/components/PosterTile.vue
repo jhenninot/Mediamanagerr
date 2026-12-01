@@ -1,12 +1,19 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { session } from '../api.js';
 import { Star, Plus, Check, CalendarClock } from 'lucide-vue-next';
 
 // Affiche compacte des rangées « Populaires » (rang, badge possédé / disponibilité, note, ajout rapide)
-defineProps({ item: Object, rank: Number, badge: Object, soon: Boolean });
 defineEmits(['open', 'add']);
+const props = defineProps({ item: Object, rank: Number, badge: Object, soon: Boolean });
 const broken = ref(false);
+// Le serveur d'images TMDB refuse parfois une rafale de requêtes : on réessaie avant d'abandonner
+const tries = ref(0);
+const src = computed(() => (tries.value ? `${props.item.poster}?r=${tries.value}` : props.item.poster));
+function onError() {
+  if (tries.value >= 3) return (broken.value = true);
+  setTimeout(() => tries.value++, 800 * (tries.value + 1) + Math.random() * 600);
+}
 const brokenLogo = ref(false);
 </script>
 
@@ -15,7 +22,7 @@ const brokenLogo = ref(false);
     <span v-if="rank" class="rank" aria-hidden="true">{{ rank }}</span>
     <div class="pic">
       <div class="poster" :title="item.title" @click="$emit('open')">
-        <img v-if="item.poster && !broken" :src="item.poster" :alt="item.title" loading="lazy" @error="broken = true" />
+        <img v-if="item.poster && !broken" :src="src" :alt="item.title" loading="lazy" @error="onError" />
         <div v-else class="noposter">{{ item.title }}</div>
         <span v-if="badge" class="badge" :class="badge.kind" :title="badge.label">
           <Check v-if="badge.kind === 'own'" />

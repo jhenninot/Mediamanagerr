@@ -245,6 +245,7 @@ h2 .lucide { color: var(--accent); }
 .all { font-size: 14px; font-weight: 600; margin-left: 8px; white-space: nowrap; }
 .strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 10px; scrollbar-width: thin; }
 .strip > * { scroll-snap-align: start; }
+@media (hover: hover) and (min-width: 721px) { .strip { scrollbar-width: none; } .strip::-webkit-scrollbar { display: none; } }
 .strip.ranked { gap: 6px; }
 .empty { padding: 30px 0; }
 .explore { margin-top: 28px; }
