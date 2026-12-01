@@ -1,11 +1,15 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { api } from '../api.js';
+import { api, session } from '../api.js';
 import { formatBytes, relDate } from '../util.js';
 import LibraryModal from './LibraryModal.vue';
-import { TriangleAlert, List, LayoutGrid, RefreshCw } from 'lucide-vue-next';
+import Optimize from './Optimize.vue';
+import { TriangleAlert, List, LayoutGrid, RefreshCw, Gauge } from 'lucide-vue-next';
 
 const type = ref(localStorageGet('mm-lib-type') || 'tv');
+// « Optimiser l'espace » : réservé aux administrateurs
+if (type.value === 'optimize' && !session.user?.isAdmin) type.value = 'tv';
+const optimizing = computed(() => type.value === 'optimize');
 const data = ref({});
 const loading = ref(false);
 const error = ref('');
@@ -35,7 +39,7 @@ const target = computed(() => (isTv.value ? 'Sonarr' : 'Radarr'));
 const current = computed(() => data.value[type.value]);
 
 async function load(force = false) {
-  if (current.value && !force) return;
+  if (optimizing.value || (current.value && !force)) return;
   loading.value = true;
   error.value = '';
   try {
@@ -104,6 +108,9 @@ function badgeText(b) {
   return b.date ? `${b.label} · ${relDate(b.date)}` : b.label;
 }
 
+function goSettings() {
+  location.hash = 'settings';
+}
 function onChanged() {
   load(true);
 }
@@ -119,9 +126,13 @@ function onDeleted() {
       <h1>Ma bibliothèque</h1>
       <div class="seg">
         <button :class="{ active: isTv }" @click="type = 'tv'">Séries (Sonarr)</button>
-        <button :class="{ active: !isTv }" @click="type = 'movie'">Films (Radarr)</button>
+        <button :class="{ active: type === 'movie' }" @click="type = 'movie'">Films (Radarr)</button>
+        <button v-if="session.user?.isAdmin" :class="{ active: optimizing }" title="Réduire la taille des gros fichiers (conversion)" @click="type = 'optimize'"><Gauge /> Optimiser l'espace</button>
       </div>
     </div>
+
+    <Optimize v-if="optimizing" @settings="goSettings" />
+    <template v-else>
 
     <p v-if="error" class="error"><TriangleAlert /> {{ error }}</p>
 
@@ -196,6 +207,7 @@ function onDeleted() {
     </div>
 
     <LibraryModal v-if="openId" :type="type" :id="openId" @close="openId = null" @changed="onChanged" @deleted="onDeleted" />
+    </template>
   </section>
 </template>
 

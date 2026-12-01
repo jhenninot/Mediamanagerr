@@ -19,6 +19,16 @@ services:
     volumes:
       # Réglages chiffrés, sessions, titres écartés
       - mediamanagerr-data:/data
+      # « Optimiser l'espace » : dossier des médias, AU MÊME CHEMIN que dans Sonarr / Radarr, en lecture-écriture
+      # - /share:/share
+    # « Optimiser l'espace » : conversion par le GPU (Intel / AMD). Décommentez les lignes suivantes.
+    # devices:
+    #   - /dev/dri:/dev/dri
+    # group_add:
+    #   # groupe propriétaire du GPU : résultat de « stat -c %g /dev/dri/renderD128 » (ou renderD129) sur l'hôte Docker
+    #   - "993"
+    # Utilisateur propriétaire des fichiers médias (souvent celui de Sonarr / Radarr, ex. PUID/PGID 1000)
+    # user: "1000:1000"
 
 volumes:
   mediamanagerr-data:

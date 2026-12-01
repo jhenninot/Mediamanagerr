@@ -121,6 +121,31 @@ En haut des onglets Séries et Films, l'interrupteur **Pour vous / Populaires en
 - **Tout voir** ouvre la liste complète, classée, avec ajout direct à Sonarr / Radarr ;
 - **Masquer ce que j'ai déjà** (vu, dans Jellyfin ou dans Sonarr / Radarr) et le filtre **Mes services** s'appliquent à toutes les rangées.
 
+## Optimiser l'espace (conversion des gros fichiers)
+
+*Ma bibliothèque › Optimiser l'espace* (administrateurs) liste les films et épisodes au-dessus d'un poids choisi (curseur en Go), d'après les informations de Sonarr / Radarr : codec, résolution, HDR, débit, audio.
+
+- **Un choix par fichier ou par série** : H.265 même résolution, H.265 1080p / 720p, AV1, H.264 1080p, ou *Personnalisé* (résolution, codec, qualité, HDR gardé ou converti en SDR, audio VF + VO ou AAC 5.1, sous-titres). La taille après conversion est estimée en direct ; les fichiers déjà en H.265 / AV1 sont proposés en « Ne rien faire ».
+- **Aperçu** : encode 20 secondes du fichier et affiche une image avant / après (curseur de comparaison), la taille finale et la durée estimées.
+- **Programmation** : « Programmer » met les fichiers en file ; ils sont convertis un par un pendant la plage horaire des Réglages (01:00 à 07:00 par défaut). Une conversion pas finie à la fin de la plage est mise en pause, puis reprend la nuit suivante. « Convertir maintenant » ou « Lancer » ignorent la plage. Si quelqu'un regarde sur Jellyfin (clé API Jellyfin renseignée), la conversion se met en pause.
+- **Sécurité** : le fichier converti est vérifié (durée, pistes) avant de remplacer l'original. L'original est gardé à côté (`.mmbak`) pendant le nombre de jours choisi : « Remettre l'original » annule la conversion. Sonarr / Radarr (et Jellyfin) sont ensuite rafraîchis. Un fichier converti plus gros que l'original est abandonné.
+- **GPU** : détecté automatiquement (Intel Quick Sync / AMD par VAAPI, NVIDIA), avec repli sur le processeur. « Enregistrer et tester » dans *Réglages › Conversion* indique l'encodeur trouvé et vérifie l'accès en écriture aux dossiers des médias.
+
+Dans le `docker-compose.yml`, décommentez :
+
+```yaml
+    volumes:
+      - mediamanagerr-data:/data
+      - /share:/share            # médias, au même chemin que dans Sonarr / Radarr
+    devices:
+      - /dev/dri:/dev/dri        # GPU Intel / AMD
+    group_add:
+      - "993"                    # stat -c %g /dev/dri/renderD128 sur l'hôte Docker
+    user: "1000:1000"            # propriétaire des fichiers médias
+```
+
+Si les chemins diffèrent entre Sonarr / Radarr et Mediamanagerr, renseignez *Correspondance des dossiers* (`/tv => /media/series`).
+
 ## Comment sont calculées les suggestions
 
 1. **Profil** : chaque titre vu reçoit un poids. Série : 1 + nombre d'épisodes vus / 8 (plafonné à +3). Film : 2 (+ revisionnages). Bonus de récence (jusqu'à +1 si vu dans les 30 derniers jours), +2 si favori. Vos favoris (le cœur) pèsent 4, ceux présents seulement dans la bibliothèque 0,6. On garde les `MAX_SEEDS` plus lourds.

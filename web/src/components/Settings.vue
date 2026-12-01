@@ -58,6 +58,23 @@ const sections = [
       { key: 'usersCanAdd', label: 'Les utilisateurs non admin peuvent ajouter des titres dans Sonarr / Radarr', type: 'bool' },
     ],
   },
+  {
+    key: 'optimize',
+    label: "Conversion (Optimiser l'espace)",
+    help: "Réencode les gros fichiers (Ma bibliothèque › Optimiser l'espace). Le conteneur doit voir les dossiers des médias en lecture-écriture, et le GPU (/dev/dri) pour une conversion rapide. « Enregistrer et tester » vérifie ffmpeg, le GPU et les dossiers.",
+    fields: [
+      { key: 'enabled', label: 'Lancer automatiquement les conversions en file pendant la plage horaire', type: 'bool' },
+      { key: 'windowStart', label: 'Début de la plage horaire', type: 'time' },
+      { key: 'windowEnd', label: 'Fin de la plage horaire', type: 'time', help: 'Une conversion pas finie à la fin de la plage est mise en pause, puis reprend la nuit suivante.' },
+      { key: 'anytime', label: 'À toute heure (ignorer la plage horaire)', type: 'bool' },
+      { key: 'pauseWhenWatching', label: "Pause pendant que quelqu'un regarde sur Jellyfin (clé API Jellyfin nécessaire)", type: 'bool' },
+      { key: 'encoder', label: 'Encodeur', options: [['auto', 'Automatique (GPU si disponible)'], ['vaapi', 'GPU Intel / AMD (VAAPI)'], ['nvenc', 'GPU NVIDIA (NVENC)'], ['cpu', 'Processeur (lent)']] },
+      { key: 'device', label: 'Périphérique GPU (facultatif)', placeholder: '/dev/dri/renderD129', help: 'Vide = détection automatique du premier GPU utilisable.' },
+      { key: 'keepDays', label: "Garder l'original après conversion", options: [[0, 'Non : supprimer tout de suite'], [1, '1 jour'], [3, '3 jours'], [7, '7 jours'], [14, '14 jours'], [30, '30 jours']] },
+      { key: 'workDir', label: 'Dossier de travail (facultatif)', placeholder: '/transcode', help: "Vide = à côté du fichier d'origine (conseillé : pas de copie entre disques)." },
+      { key: 'pathMap', label: 'Correspondance des dossiers (facultative)', type: 'list', help: 'Une ligne par dossier : chemin vu par Sonarr / Radarr => chemin dans Mediamanagerr (ex. /tv => /media/series). Laissez vide si les dossiers sont montés au même endroit (ex. /share).' },
+    ],
+  },
 ];
 
 const current = ref(null);
@@ -187,7 +204,7 @@ async function save(section, clearSecret) {
               />
               <button v-if="current[s.key][`${f.key}Set`]" type="button" class="ghost small" title="Effacer" @click="save(s, f.key)">Effacer</button>
             </div>
-            <input v-else v-model="forms[s.key][f.key]" :type="f.type === 'number' ? 'number' : 'text'" :placeholder="f.placeholder || ''" />
+            <input v-else v-model="forms[s.key][f.key]" :type="f.type === 'number' ? 'number' : f.type === 'time' ? 'time' : 'text'" :placeholder="f.placeholder || ''" />
             <span v-if="f.help" class="muted small">{{ f.help }}</span>
           </template>
         </label>

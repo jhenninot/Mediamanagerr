@@ -139,6 +139,13 @@ export const api = {
   activity: () => call('GET', '/activity'),
   missing: () => call('GET', '/activity/missing'),
   searchMissing: (type) => call('POST', `/activity/missing/${type}/search`),
+  optimizeStatus: () => call('GET', '/optimize/status'),
+  optimizeScan: (minGb, refresh) => call('GET', `/optimize/scan?min=${minGb}${refresh ? '&refresh=1' : ''}`),
+  optimizeQueue: (items, now = false) => call('POST', '/optimize/jobs', { items, now }),
+  optimizeJob: (id, action) => call('POST', `/optimize/jobs/${id}/${action}`),
+  optimizeClear: () => call('DELETE', '/optimize/jobs'),
+  optimizePreview: (key, opts) => call('POST', '/optimize/preview', { key, opts }),
+  optimizeDetect: () => call('POST', '/optimize/detect'),
   queueAction: (type, id, action) => call('POST', `/activity/queue/${type}/${id}/${action}`),
 };
 

@@ -53,6 +53,22 @@ export const config = {
     password: process.env.QBITTORRENT_PASSWORD || '',
   },
 
+  // Outil « Optimiser l'espace » (conversion ffmpeg) : réglable ensuite dans l'interface
+  optimize: {
+    enabled: process.env.OPTIMIZE_ENABLED === 'true',
+    // « chemin Sonarr/Radarr => chemin dans le conteneur », si différents
+    pathMap: list(process.env.OPTIMIZE_PATH_MAP),
+    // dossier de travail (vide = à côté du fichier, en fichier caché)
+    workDir: (process.env.OPTIMIZE_WORK_DIR || '').trim(),
+    encoder: (process.env.OPTIMIZE_ENCODER || 'auto').trim(),
+    device: (process.env.OPTIMIZE_DEVICE || '').trim(),
+    windowStart: (process.env.OPTIMIZE_WINDOW_START || '01:00').trim(),
+    windowEnd: (process.env.OPTIMIZE_WINDOW_END || '07:00').trim(),
+    anytime: process.env.OPTIMIZE_ANYTIME === 'true',
+    pauseWhenWatching: process.env.OPTIMIZE_PAUSE_WHEN_WATCHING !== 'false',
+    keepDays: Number(process.env.OPTIMIZE_KEEP_DAYS ?? 7),
+  },
+
   // Anciens goûts déclarés (FAVORITE_SERIES / FAVORITE_MOVIES) : repris une fois dans les favoris d'un administrateur
   favorites: {
     tv: list(process.env.FAVORITE_SERIES),

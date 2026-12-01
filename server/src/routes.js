@@ -28,6 +28,11 @@ import { streamingSettings, updateStreaming } from './streaming.js';
 import { popularHome, popularRow } from './popular.js';
 import { searchTitles } from './search.js';
 import { tmdbImage, validImage, contentType } from './images.js';
+import { scanLibrary } from './optimize/scan.js';
+import { status as optimizeStatus, enqueue, jobAction, clearFinished, preview, previewFile } from './optimize/queue.js';
+import { detectEncoders, encoderLabel } from './optimize/engine.js';
+import { localPath } from './optimize/scan.js';
+import { checkFolder } from './optimize/queue.js';
 import { listFavorites, favoritesSummary, addToFavorites, removeFromFavorites, updateFavPrefs } from './favorites.js';
 
 export const api = Router();
@@ -36,7 +41,7 @@ api.use(requireAuth);
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((e) => {
     console.error(`[api] ${req.method} ${req.path} :`, e.message);
-    res.status(e.status === 400 ? 400 : e.status ? 502 : 500).json({ error: e.message });
+    res.status(e.status === 400 || e.status === 404 ? e.status : e.status ? 502 : 500).json({ error: e.message });
   });
 
 const checkType = (t) => {
@@ -54,11 +59,12 @@ const services = {
   radarr: { label: 'Radarr', ping: () => radarr.ping() },
   sonarr: { label: 'Sonarr', ping: () => sonarr.ping() },
   qbittorrent: { label: 'qBittorrent', ping: () => qbittorrent.ping() },
+  optimize: { label: 'Conversion', ping: () => optimizeCheck() },
 };
 
 async function checkService(key, user) {
   const s = services[key];
-  if (!isConfigured[key]()) return { label: s.label, configured: false, ok: false };
+  if (isConfigured[key] && !isConfigured[key]()) return { label: s.label, configured: false, ok: false };
   try {
     return { label: s.label, configured: true, ok: true, info: await s.ping(user) };
   } catch (e) {
@@ -187,7 +193,7 @@ api.get(
     const type = checkType(req.params.type);
     const svc = type === 'movie' ? radarr : sonarr;
     const key = type === 'movie' ? 'radarr' : 'sonarr';
-    if (!isConfigured[key]()) return res.json({ configured: false });
+    if (isConfigured[key] && !isConfigured[key]()) return res.json({ configured: false });
     const o = await svc.options();
     res.json({
       configured: true,
@@ -205,7 +211,7 @@ api.post(
     const type = checkType(req.params.type);
     const id = Number(req.params.id);
     const key = type === 'movie' ? 'radarr' : 'sonarr';
-    if (!isConfigured[key]()) return res.status(400).json({ error: `${key} n'est pas configuré` });
+    if (isConfigured[key] && !isConfigured[key]()) return res.status(400).json({ error: `${key} n'est pas configuré` });
     const { rootFolderPath, qualityProfileId, monitor, search } = req.body || {};
     const result = await (type === 'movie' ? radarr : sonarr).add(id, { rootFolderPath, qualityProfileId, monitor, search });
     console.log(`[api] ${req.user.name} a ajouté « ${result.title} » à ${key}`);
@@ -324,7 +330,7 @@ api.get(
   wrap(async (req, res) => {
     const key = req.params.service;
     if (key !== 'sonarr' && key !== 'radarr') return res.status(400).json({ error: 'service inconnu' });
-    if (!isConfigured[key]()) return res.json({ configured: false });
+    if (isConfigured[key] && !isConfigured[key]()) return res.json({ configured: false });
     const o = await (key === 'sonarr' ? sonarr : radarr).options();
     res.json({
       configured: true,
@@ -340,6 +346,78 @@ api.get(
   '/admin/covers/:type',
   requireAdmin,
   wrap(async (req, res) => res.json(await coverDiagnostic(checkType(req.params.type)))),
+);
+
+/** Diagnostic des Réglages : ffmpeg, GPU et accès en écriture aux dossiers des médias */
+async function optimizeCheck() {
+  const e = await detectEncoders(true);
+  if (e.error) throw new Error(e.error);
+  const parts = [`ffmpeg ${e.ffmpeg}`, encoderLabel(e)];
+  const problems = [];
+  for (const svc of ['radarr', 'sonarr']) {
+    if (!isConfigured[svc]()) continue;
+    const roots = await (svc === 'radarr' ? radarr : sonarr).options().then((o) => o.rootFolders.map((r) => r.path)).catch(() => []);
+    for (const r of roots) {
+      const p = localPath(r);
+      const pb = checkFolder(p);
+      if (pb) problems.push(pb);
+      else parts.push(`${p} ✓`);
+    }
+  }
+  if (problems.length) throw new Error(`${parts.join(' · ')} — ${problems.join(' ; ')}`);
+  return parts.join(' · ');
+}
+
+// ─── Optimiser l'espace (conversion des gros fichiers, administrateurs) ───
+
+api.get('/optimize/status', requireAdmin, wrap(async (_req, res) => res.json(await optimizeStatus())));
+
+api.get(
+  '/optimize/scan',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const gb = Math.min(500, Math.max(0.1, Number(req.query.min) || 8));
+    res.json(await scanLibrary(Math.round(gb * 1024 ** 3), { refresh: req.query.refresh === '1' }));
+  }),
+);
+
+api.post(
+  '/optimize/jobs',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const r = await enqueue(req.body?.items, { forced: req.body?.now === true });
+    console.log(`[optimize] ${req.user.name} a ajouté ${r.added} conversion(s)${req.body?.now ? ' (immédiate)' : ''}`);
+    res.json(r);
+  }),
+);
+
+api.delete('/optimize/jobs', requireAdmin, (_req, res) => {
+  clearFinished();
+  res.json({ ok: true });
+});
+
+api.post(
+  '/optimize/jobs/:id/:action',
+  requireAdmin,
+  wrap(async (req, res) => res.json(await jobAction(req.params.id, req.params.action))),
+);
+
+api.post(
+  '/optimize/preview',
+  requireAdmin,
+  wrap(async (req, res) => res.json(await preview(req.body?.key, req.body?.opts))),
+);
+
+api.get('/optimize/preview/:file', requireAdmin, (req, res) => {
+  const p = previewFile(req.params.file);
+  if (!p) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=3600').type('image/jpeg').sendFile(p);
+});
+
+api.post(
+  '/optimize/detect',
+  requireAdmin,
+  wrap(async (_req, res) => res.json(await detectEncoders(true))),
 );
 
 api.get('/admin/settings', requireAdmin, (_req, res) => res.json(publicSettings()));

@@ -8,12 +8,15 @@ import { authRoutes, csrfGuard, initAuth } from './auth.js';
 import { api } from './routes.js';
 import { invalidate } from './suggestions.js';
 import { qbittorrent } from './services/qbittorrent.js';
+import { startWorker } from './optimize/queue.js';
+import { detectEncoders } from './optimize/engine.js';
 
 loadSettings();
 initAuth();
 onSettingsChange((sections) => {
   invalidate(); // les suggestions de tout le monde seront recalculées
   if (sections.includes('qbittorrent')) qbittorrent.resetSession();
+  if (sections.includes('optimize')) detectEncoders(true).catch(() => {});
 });
 
 const app = express();
@@ -55,6 +58,8 @@ if (fs.existsSync(publicDir)) {
   );
   app.get('*', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 }
+
+startWorker();
 
 app.listen(config.port, () => {
   const state = Object.entries(isConfigured)

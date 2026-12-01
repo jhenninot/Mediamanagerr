@@ -31,6 +31,18 @@ export const SCHEMA = {
   },
   qbittorrent: { url: { url: true }, username: {}, password: { secret: true } },
   general: { usersCanAdd: { bool: true } },
+  optimize: {
+    enabled: { bool: true },
+    pathMap: { list: true },
+    workDir: {},
+    encoder: {},
+    device: {},
+    windowStart: {},
+    windowEnd: {},
+    anytime: { bool: true },
+    pauseWhenWatching: { bool: true },
+    keepDays: { int: true },
+  },
 };
 
 const listeners = [];
@@ -39,6 +51,7 @@ export const onSettingsChange = (fn) => listeners.push(fn);
 function normalize(def, v) {
   if (def.bool) return v === true || v === 'true';
   if (def.number) return Number(v) || null;
+  if (def.int) return Math.max(0, Math.round(Number(v) || 0));
   if (def.list) {
     return (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map((s) => String(s).trim()).filter(Boolean);
   }
