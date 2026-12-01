@@ -52,3 +52,16 @@ export function streamingUrl(providerName, title, fallback) {
   const hit = STREAMING_SEARCH.find(([re]) => re.test(name));
   return hit ? hit[1](encodeURIComponent(title)) : fallback || null;
 }
+
+/**
+ * Au clic sur un lien vers un service de streaming, sur téléphone : l'appli du service (Netflix…) s'ouvre
+ * mais ignore la recherche transmise. On copie donc le titre pour qu'il n'y ait plus qu'à le coller.
+ */
+export function onStreamingClick(title, providerName, notify) {
+  const touch = window.matchMedia?.('(pointer: coarse)').matches;
+  if (!touch || !navigator.clipboard?.writeText) return;
+  navigator.clipboard
+    .writeText(title)
+    .then(() => notify?.(`« ${title} » copié : collez-le dans la recherche ${providerName || ''}`.trim()))
+    .catch(() => {});
+}

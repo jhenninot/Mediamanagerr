@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { api, session, resetStreaming } from './api.js';
+import { api, session, resetStreaming, notice } from './api.js';
 import Streaming from './components/Streaming.vue';
 import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut } from 'lucide-vue-next';
 import Login from './components/Login.vue';
@@ -102,6 +102,7 @@ async function logout() {
       <Settings v-if="current === 'settings'" />
       <Streaming v-if="current === 'streaming'" />
     </main>
+    <Transition name="fade"><div v-if="notice.text" class="toast notice">{{ notice.text }}</div></Transition>
     <!-- Barre d'onglets sur téléphone -->
     <nav class="tabbar">
       <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)">
@@ -128,6 +129,10 @@ nav button.active { background: var(--panel-2); color: var(--text); }
 .menu button:hover, .menu button.active { background: #33384a; }
 .menu .lucide { color: var(--muted); margin-right: 10px; }
 .tabbar { display: none; }
+.notice { z-index: 70; }
+@media (max-width: 720px) { .notice { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+.fade-enter-active, .fade-leave-active { transition: opacity .3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 @media (max-width: 720px) {
   .bar nav { display: none; }
   main { padding-bottom: 80px; }

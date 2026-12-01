@@ -3,6 +3,15 @@ import { reactive } from 'vue';
 // Session courante, partagée par toute l'interface
 export const session = reactive({ user: null, permissions: {}, checked: false });
 
+/** Message bref affiché en bas de l'écran, depuis n'importe quel écran */
+export const notice = reactive({ text: '' });
+let noticeTimer;
+export function notify(text, ms = 4500) {
+  notice.text = text;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (notice.text = ''), ms);
+}
+
 /** Abonnements streaming de l'utilisateur connecté (clés des services cochés, filtre des suggestions) */
 export const streaming = reactive({ loaded: false, configured: false, selected: [], filter: 'all' });
 let streamingLoad = null;

@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { api, session } from '../api.js';
-import { streamingUrl } from '../util.js';
+import { streamingUrl, onStreamingClick } from '../util.js';
+import { notify } from '../api.js';
 
 const origin = location.origin; // YouTube exige l'origine de la page (sinon erreur 153)
 import { X, ArrowLeft, TriangleAlert, Star, Lightbulb, ExternalLink, Play, EyeOff, Check } from 'lucide-vue-next';
@@ -189,7 +190,7 @@ function playTrailer() {
           <aside class="side">
             <h3>Où regarder en France</h3>
             <div v-if="d.providers.flatrate.length" class="prov">
-              <a v-for="p in d.providers.flatrate" :key="p.name" :href="streamingUrl(p.name, d.title, d.providers.link) || '#'" :title="`Chercher « ${d.title} » sur ${p.name}`" target="_blank" rel="noopener noreferrer">
+              <a v-for="p in d.providers.flatrate" :key="p.name" :href="streamingUrl(p.name, d.title, d.providers.link) || '#'" :title="`Chercher « ${d.title} » sur ${p.name}`" target="_blank" @click="onStreamingClick(d.title, p.name, notify)" rel="noopener noreferrer">
                 <img v-if="p.logo" :src="p.logo" alt="" />{{ p.name }}
               </a>
             </div>
