@@ -138,10 +138,10 @@ function onAdded() {
                 <div v-if="p.stats.rating"><b>★ {{ p.stats.rating }}</b><span>note moyenne</span></div>
               </div>
               <p v-if="p.bio" class="bio" :class="{ open: bioOpen }">{{ p.bio }}</p>
-              <button v-if="p.bio && p.bio.length > 280" class="ghost more" @click="bioOpen = !bioOpen"><component :is="bioOpen ? ChevronUp : ChevronDown" />{{ bioOpen ? 'Moins' : 'Lire la suite' }}</button>
+              <button v-if="p.bio && p.bio.length > 200" class="ghost more" @click="bioOpen = !bioOpen"><component :is="bioOpen ? ChevronUp : ChevronDown" />{{ bioOpen ? 'Moins' : 'Lire la suite' }}</button>
               <div class="acts">
-                <button :class="isFollowing(p.id) ? 'following' : 'primary'" @click="toggleFollow(p.id, p.name)"><Heart :class="{ fill: isFollowing(p.id) }" />{{ isFollowing(p.id) ? 'Suivi' : `Suivre ${p.name.split(' ')[0]}` }}</button>
-                <button title="Chercher les titres communs avec d'autres personnes" @click="openDiscover([{ id: p.id, name: p.name, photo: p.photo }])"><Users />Combiner avec…</button>
+                <button :class="isFollowing(p.id) ? 'following' : 'primary'" @click="toggleFollow(p.id, p.name)"><Heart :class="{ fill: isFollowing(p.id) }" /><template v-if="isFollowing(p.id)">Suivi</template><template v-else>Suivre<span class="long">&nbsp;{{ p.name.split(' ')[0] }}</span></template></button>
+                <button title="Chercher les titres communs avec d'autres personnes" @click="openDiscover([{ id: p.id, name: p.name, photo: p.photo }])"><Users />Combiner<span class="long">&nbsp;avec…</span></button>
                 <a class="btn ghost" :href="p.url" target="_blank" rel="noopener">TMDB <ExternalLink /></a>
               </div>
             </div>
@@ -232,19 +232,34 @@ h2 { margin: 0 0 4px; font-size: 26px; padding-right: 40px; }
 .bulk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px 22px 10px; font-size: 13.5px; }
 .small { font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; padding: 6px 22px 24px; }
-.grid :deep(.tile) { width: auto; }
+.grid :deep(.tile) { width: auto; min-width: 0; }
 @media (max-width: 720px) {
   .pbackdrop { padding: 0; }
   .pmodal { border-radius: 0; min-height: 100vh; }
-  .hero { flex-direction: column; align-items: center; text-align: center; padding: 18px 16px; }
-  .photo { width: 120px; }
-  h2 { padding: 0; }
-  .stats, .acts { justify-content: center; }
-  .bio { text-align: left; }
+  /* en-tête compact : photo à gauche du nom, chiffres sur une ligne */
+  .hero { display: grid; grid-template-columns: 76px 1fr; column-gap: 14px; align-items: center; padding: 16px 14px 12px; }
+  .hinfo { display: contents; }
+  .photo { width: 76px; grid-row: 1 / span 2; align-self: start; }
+  .photo.none { font-size: 24px; }
+  h2 { font-size: 21px; padding-right: 40px; align-self: end; }
+  .hinfo > .muted { font-size: 13px; align-self: start; }
+  .stats, .bio, .more, .acts { grid-column: 1 / -1; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 10px; }
+  .stats div { padding: 6px 4px; text-align: center; }
+  .stats b { font-size: 16px; }
+  .stats span { font-size: 10.5px; line-height: 1.2; display: block; }
+  .bio { -webkit-line-clamp: 3; }
+  .acts { margin-top: 10px; gap: 6px; }
+  .acts > button { flex: 1; justify-content: center; white-space: nowrap; }
+  .long { display: none; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; width: 100%; }
+  .filters select { width: 100%; min-width: 0; }
+  .chk { font-size: 12.5px; order: 1; }
+  .bulk > button { font-size: 13px; }
   .bar3 { padding: 10px 12px 6px; }
   .chips { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 4px; }
   .chipbtn { white-space: nowrap; }
   .bulk { padding: 4px 12px 10px; }
-  .grid { grid-template-columns: repeat(3, 1fr); gap: 12px 8px; padding: 6px 12px 80px; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; padding: 6px 12px 80px; }
 }
 </style>

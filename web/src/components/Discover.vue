@@ -250,11 +250,11 @@ h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 10px; 
 @keyframes sp { to { transform: rotate(360deg); } }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; padding-bottom: 30px; transition: opacity .2s; }
 .grid.dim { opacity: .55; }
-.grid :deep(.tile) { width: auto; }
+.grid :deep(.tile) { width: auto; min-width: 0; }
 .grid :deep(.y) { white-space: normal; display: block; line-height: 1.35; }
 @media (max-width: 720px) {
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .chipbtn { white-space: nowrap; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px 10px; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
 }
 </style>
