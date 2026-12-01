@@ -69,7 +69,7 @@ const sections = [
       { key: 'anytime', label: 'À toute heure (ignorer la plage horaire)', type: 'bool' },
       { key: 'pauseWhenWatching', label: "Pause pendant que quelqu'un regarde sur Jellyfin (clé API Jellyfin nécessaire)", type: 'bool' },
       { key: 'encoder', label: 'Encodeur', options: [['auto', 'Automatique (GPU si disponible)'], ['vaapi', 'GPU Intel / AMD (VAAPI)'], ['nvenc', 'GPU NVIDIA (NVENC)'], ['cpu', 'Processeur (lent)']] },
-      { key: 'device', label: 'Périphérique GPU (facultatif)', placeholder: '/dev/dri/renderD129', help: 'Vide = détection automatique du premier GPU utilisable.' },
+      { key: 'device', label: 'Périphérique GPU (facultatif)', placeholder: '/dev/dri/renderD128', help: 'Vide = détection automatique du premier GPU utilisable.' },
       { key: 'keepDays', label: "Garder l'original après conversion", options: [[0, 'Non : supprimer tout de suite'], [1, '1 jour'], [3, '3 jours'], [7, '7 jours'], [14, '14 jours'], [30, '30 jours']] },
       { key: 'workDir', label: 'Dossier de travail (facultatif)', placeholder: '/transcode', help: "Vide = à côté du fichier d'origine (conseillé : pas de copie entre disques)." },
       { key: 'pathMap', label: 'Correspondance des dossiers (facultative)', type: 'list', help: 'Une ligne par dossier : chemin vu par Sonarr / Radarr => chemin dans Mediamanagerr (ex. /tv => /media/series). Laissez vide si les dossiers sont montés au même endroit (ex. /share).' },

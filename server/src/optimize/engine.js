@@ -275,7 +275,10 @@ export function buildArgs({ input, output, info, opts, encoder, enc, mode = 'hw'
   const hdrIn = !!v.hdr;
   // H.264 en HDR est mal lu par les lecteurs : on passe alors en SDR
   const toSdr = hdrIn && (opts.hdr === 'sdr' || opts.codec === 'h264');
-  const tenBit = (hdrIn && !toSdr) || (v.tenBit && opts.codec !== 'h264');
+  const keepHdr = hdrIn && !toSdr;
+  // une source 10 bits sans HDR peut passer en 8 bits si le GPU ne sait pas encoder en 10 bits (ex. Intel Skylake)
+  const gpu8only = encoder === 'vaapi' && enc?.vaapi && !enc.vaapi.tenBit;
+  const tenBit = keepHdr || (v.tenBit && opts.codec !== 'h264' && !gpu8only);
   const kbps = targetVideoKbps(opts, {
     resClass: srcClass,
     width: v.width,
@@ -297,7 +300,7 @@ export function buildArgs({ input, output, info, opts, encoder, enc, mode = 'hw'
   // Filtres vidéo
   const vf = [];
   if (useHw) {
-    if (mode !== 'hw') vf.push(`format=${tenBit || v.tenBit ? 'p010' : 'nv12'}`, 'hwupload');
+    if (mode !== 'hw') vf.push(`format=${tenBit || (v.tenBit && !gpu8only) ? 'p010' : 'nv12'}`, 'hwupload');
     if (toSdr) vf.push('tonemap_vaapi=format=nv12:t=bt709:m=bt709:p=bt709');
     const fmt = tenBit ? 'p010' : 'nv12';
     vf.push(scaleW ? `scale_vaapi=w=${scaleW}:h=${scaleH}:format=${fmt}` : `scale_vaapi=format=${fmt}`);

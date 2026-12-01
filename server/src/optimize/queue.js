@@ -179,7 +179,9 @@ export function renameTokens(name, opts, scaled, video) {
 // ─── Exécution d'une conversion ───
 
 /** Essais successifs : GPU complet, GPU avec décodage processeur, puis processeur */
-function attempts(enc, codec) {
+function attempts(enc, codec, needTenBit = false) {
+  // HDR gardé en H.265 / AV1 = 10 bits : inutile d'essayer un GPU qui ne sait pas l'encoder
+  if (needTenBit && enc.vaapi && !enc.vaapi.tenBit) enc = { ...enc, vaapi: null };
   const main = pickEncoder(enc, codec);
   if (!main) return [];
   const list = main === 'vaapi' ? [['vaapi', 'hw'], ['vaapi', 'upload']] : [[main, 'hw']];
@@ -200,7 +202,7 @@ async function runJob(job) {
 
   const enc = await detectEncoders();
   if (enc.error) throw new Error(enc.error);
-  const tries = attempts(enc, job.opts.codec);
+  const tries = attempts(enc, job.opts.codec, !!info.video.hdr && job.opts.hdr !== 'sdr' && job.opts.codec !== 'h264');
   if (!tries.length) throw new Error(`aucun encodeur disponible pour ${job.opts.codec}`);
 
   const tmp = tmpPathFor(job, src);
@@ -552,7 +554,7 @@ export async function preview(key, rawOpts) {
     let used = null;
     const started = Date.now();
     let lastErr;
-    for (const [encoder, mode] of attempts(enc, opts.codec)) {
+    for (const [encoder, mode] of attempts(enc, opts.codec, !!info.video.hdr && opts.hdr !== 'sdr' && opts.codec !== 'h264')) {
       const built = buildArgs({ input: src, output: tmp, info, opts, encoder, enc, mode, seek, length: PREVIEW_LEN });
       try {
         await spawnFfmpeg(built.args).done;
