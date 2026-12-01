@@ -4,6 +4,7 @@ import { arrClient, pickDefaults } from './arr.js';
 const client = arrClient(config.radarr, 'Radarr');
 
 export const radarr = {
+  client,
   /** Page du film dans l'interface Radarr (URL publique si renseignée) */
   link: (m) => `${config.radarr.publicUrl || config.radarr.url}/movie/${m.titleSlug || m.tmdbId}`,
   ping: () => client.ping(),

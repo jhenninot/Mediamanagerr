@@ -3,16 +3,21 @@ import { ref, computed, onMounted } from 'vue';
 import { api, session } from './api.js';
 import Login from './components/Login.vue';
 import Suggestions from './components/Suggestions.vue';
-import Downloads from './components/Downloads.vue';
+import Library from './components/Library.vue';
+import Calendar from './components/Calendar.vue';
+import Activity from './components/Activity.vue';
 import Settings from './components/Settings.vue';
 
 const tabs = computed(() => [
-  { key: 'tv', label: 'Séries' },
-  { key: 'movie', label: 'Films' },
-  { key: 'downloads', label: 'Téléchargements' },
-  ...(session.user?.isAdmin ? [{ key: 'settings', label: 'Réglages' }] : []),
+  { key: 'tv', label: 'Séries', icon: '✦', title: 'Suggestions de séries' },
+  { key: 'movie', label: 'Films', icon: '🎬', title: 'Suggestions de films' },
+  { key: 'library', label: 'Bibliothèque', short: 'Biblio.', icon: '▦' },
+  { key: 'calendar', label: 'À venir', icon: '📅' },
+  { key: 'activity', label: 'Activité', icon: '↓' },
+  ...(session.user?.isAdmin ? [{ key: 'settings', label: 'Réglages', icon: '⚙' }] : []),
 ]);
-const tab = ref(location.hash.slice(1) || 'tv');
+// ancien onglet « Téléchargements » → Activité
+const tab = ref(location.hash.slice(1).replace('downloads', 'activity') || 'tv');
 const current = computed(() => (tabs.value.some((t) => t.key === tab.value) ? tab.value : 'tv'));
 const select = (k) => {
   tab.value = k;
@@ -46,7 +51,7 @@ async function logout() {
       <div class="container bar">
         <div class="brand">🎬 Mediamanagerr</div>
         <nav>
-          <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)">{{ t.label }}</button>
+          <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" :title="t.title || ''" @click="select(t.key)">{{ t.label }}</button>
         </nav>
         <div class="user">
           <span :title="session.user.isAdmin ? 'Administrateur Jellyfin' : ''">{{ session.user.name }}<span v-if="session.user.isAdmin"> ★</span></span>
@@ -58,9 +63,17 @@ async function logout() {
       <KeepAlive>
         <Suggestions v-if="current === 'tv' || current === 'movie'" :key="`${session.user.id}-${current}`" :type="current" />
       </KeepAlive>
-      <Downloads v-if="current === 'downloads'" />
+      <Library v-if="current === 'library'" />
+      <Calendar v-if="current === 'calendar'" />
+      <Activity v-if="current === 'activity'" />
       <Settings v-if="current === 'settings'" />
     </main>
+    <!-- Barre d'onglets sur téléphone -->
+    <nav class="tabbar">
+      <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)">
+        <b>{{ t.icon }}</b>{{ t.short || t.label }}
+      </button>
+    </nav>
   </template>
 </template>
 
@@ -72,5 +85,13 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
 nav button { background: transparent; color: var(--muted); }
 nav button.active { background: var(--panel-2); color: var(--text); }
 .user { display: flex; align-items: center; gap: 4px; font-size: 14px; }
-@media (max-width: 720px) { nav { order: 3; width: 100%; } }
+.tabbar { display: none; }
+@media (max-width: 720px) {
+  .bar nav { display: none; }
+  main { padding-bottom: 80px; }
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #16181ef2; backdrop-filter: blur(8px); border-top: 1px solid #2a2e38; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar button { flex: 1; background: none; color: var(--muted); font-size: 10.5px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .tabbar button b { font-size: 17px; font-weight: 400; line-height: 1.2; }
+  .tabbar button.active { color: var(--accent); }
+}
 </style>

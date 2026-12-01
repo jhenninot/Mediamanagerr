@@ -7,7 +7,11 @@ Application web auto-hébergée qui se connecte à **Jellyfin**, **Radarr**, **S
 - **Exclusion automatique** de ce que vous avez déjà (Jellyfin, Radarr, Sonarr) et des titres écartés (✕).
 - **Ajout en un clic** dans Sonarr / Radarr (dossier, profil de qualité, épisodes à surveiller, recherche immédiate). Après l'ajout, un bouton **« Ouvrir dans Sonarr / Radarr »** mène directement à la fiche (renseignez l'« URL publique » dans Réglages si Sonarr/Radarr sont accessibles via Nginx Proxy Manager).
 - **Fiche détaillée** (clic sur une affiche) : synopsis, distribution, bande-annonce lue sur place, saisons, titres similaires (navigables), plateformes de streaming en France, et état dans vos services (Jellyfin, Sonarr/Radarr, qBittorrent).
-- **Téléchargements** : suivi en direct des torrents qBittorrent.
+- **Ma bibliothèque** : toutes vos séries (Sonarr) et films (Radarr) avec leur état (complet, manquants, en téléchargement, non surveillé, pas encore sorti), statistiques et espace disque, filtres, tri, grille ou liste.
+- **Fiche de gestion** : saisons et épisodes, surveillance, recherche (série, saison, épisode, film), actualisation, changement de profil de qualité, historique, file d'attente, vu dans Jellyfin, et suppression (admins uniquement, avec confirmation).
+- **À venir** : calendrier des épisodes et sorties de films sur 7, 14 ou 30 jours, avec un filtre « Mes séries vues ».
+- **Activité** : file d'attente Sonarr/Radarr (réessayer, autre release, retirer), torrents qBittorrent, historique récent, éléments manquants avec « Tout rechercher », alertes de santé et de disque.
+- **Droits** : tout le monde consulte ; la gestion est réservée aux admins (ou ouverte à tous si l'option « les utilisateurs peuvent ajouter » est active) ; la suppression reste réservée aux admins.
 - **Comptes Jellyfin** : chacun se connecte avec son identifiant Jellyfin et reçoit **ses propres** suggestions, basées sur **son** historique. Les titres écartés sont personnels.
 - **Réglages (admins)** : les administrateurs Jellyfin gèrent depuis l'interface les URL et clés de Jellyfin, TMDB, Sonarr, Radarr et qBittorrent, avec un test de connexion à l'enregistrement.
 - Interface en français, responsive (utilisable sur téléphone).

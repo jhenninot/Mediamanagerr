@@ -6,6 +6,18 @@ import { radarr } from './services/radarr.js';
 import { sonarr } from './services/sonarr.js';
 import { qbittorrent } from './services/qbittorrent.js';
 import { getDetails, invalidateLibraries } from './details.js';
+import {
+  listLibrary,
+  libraryItem,
+  cover,
+  runAction,
+  calendar,
+  activity,
+  missing,
+  searchAllMissing,
+  queueAction,
+  invalidateLibraryCache,
+} from './library.js';
 import { getSuggestions, dropFromCache, invalidate } from './suggestions.js';
 import { dismiss, undismissAll } from './lib/store.js';
 import { requireAuth, requireAdmin } from './auth.js';
@@ -124,8 +136,78 @@ api.post(
     console.log(`[api] ${req.user.name} a ajouté « ${result.title} » à ${key}`);
     dropFromCache(req.user, type, id, { allUsers: true });
     invalidateLibraries();
+    invalidateLibraryCache();
     res.json(result);
   }),
+);
+
+// ─── Bibliothèque Sonarr / Radarr ───
+
+// Gérer (recherches, surveillance, profil, file d'attente) : admins, ou tous si l'option d'ajout est ouverte
+const canManage = canAdd;
+
+api.get(
+  '/library/:type',
+  wrap(async (req, res) => res.json(await listLibrary(checkType(req.params.type)))),
+);
+
+api.get(
+  '/library/:type/:id/cover',
+  wrap(async (req, res) => {
+    const file = req.query.file === 'fanart' ? 'fanart.jpg' : 'poster-500.jpg';
+    const type = checkType(req.params.type);
+    const upstream = await cover(type, req.params.id, file).catch(() => null);
+    if (!upstream?.ok) return res.status(404).end();
+    res.set('Content-Type', upstream.headers.get('content-type') || 'image/jpeg');
+    res.set('Cache-Control', 'private, max-age=86400');
+    res.send(Buffer.from(await upstream.arrayBuffer()));
+  }),
+);
+
+api.get(
+  '/library/:type/:id',
+  wrap(async (req, res) => res.json(await libraryItem(checkType(req.params.type), req.params.id, req.user))),
+);
+
+const ADMIN_ONLY = new Set(['delete']);
+api.post(
+  '/library/:type/:id/:action',
+  canManage,
+  wrap(async (req, res) => {
+    const { action } = req.params;
+    if (ADMIN_ONLY.has(action) && !req.user.isAdmin) {
+      return res.status(403).json({ error: 'Réservé aux administrateurs Jellyfin' });
+    }
+    const type = checkType(req.params.type);
+    const result = await runAction(type, req.params.id, action, req.body || {});
+    console.log(`[bibliothèque] ${req.user.name} : ${action} sur ${type} #${req.params.id}`);
+    if (action === 'delete') {
+      invalidateLibraries();
+      invalidate();
+    }
+    res.json(result);
+  }),
+);
+
+api.get(
+  '/calendar',
+  wrap(async (req, res) => {
+    const days = Math.min(Math.max(Number(req.query.days) || 14, 1), 60);
+    res.json(await calendar(days, req.user));
+  }),
+);
+
+api.get('/activity', wrap(async (_req, res) => res.json(await activity())));
+api.get('/activity/missing', wrap(async (_req, res) => res.json(await missing())));
+api.post(
+  '/activity/missing/:type/search',
+  canManage,
+  wrap(async (req, res) => res.json(await searchAllMissing(checkType(req.params.type)))),
+);
+api.post(
+  '/activity/queue/:type/:id/:action',
+  canManage,
+  wrap(async (req, res) => res.json(await queueAction(checkType(req.params.type), req.params.id, req.params.action))),
 );
 
 // ─── Téléchargements ───

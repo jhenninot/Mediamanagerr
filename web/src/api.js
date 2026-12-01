@@ -40,11 +40,19 @@ export const api = {
   dismiss: (type, id) => call('POST', `/dismiss/${type}/${id}`),
   resetDismissed: (type) => call('DELETE', `/dismiss/${type}`),
   downloads: () => call('GET', '/downloads'),
+  library: (type) => call('GET', `/library/${type}`),
+  libraryItem: (type, id) => call('GET', `/library/${type}/${id}`),
+  libraryAction: (type, id, action, body = {}) => call('POST', `/library/${type}/${id}/${action}`, body),
+  calendar: (days) => call('GET', `/calendar?days=${days}`),
+  activity: () => call('GET', '/activity'),
+  missing: () => call('GET', '/activity/missing'),
+  searchMissing: (type) => call('POST', `/activity/missing/${type}/search`),
+  queueAction: (type, id, action) => call('POST', `/activity/queue/${type}/${id}/${action}`),
 };
 
 export function formatBytes(n) {
   if (!n) return '0 o';
   const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
   const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), u.length - 1);
-  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
+  return `${(n / 1024 ** i).toLocaleString('fr-FR', { maximumFractionDigits: i ? 1 : 0 })} ${u[i]}`;
 }

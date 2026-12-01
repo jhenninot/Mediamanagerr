@@ -1,0 +1,624 @@
+/**
+ * Intégration de la bibliothèque Sonarr / Radarr :
+ * liste avec états, fiche de gestion, calendrier, activité (file d'attente,
+ * historique, manquants, santé) et actions (recherche, surveillance, suppression…).
+ */
+import { isConfigured } from './config.js';
+import { TtlCache } from './lib/cache.js';
+import { sonarr } from './services/sonarr.js';
+import { radarr } from './services/radarr.js';
+import { jellyfin } from './services/jellyfin.js';
+import { qbittorrent } from './services/qbittorrent.js';
+
+const cache = new TtlCache(30 * 1000); // données « vivantes » : cache court
+export const invalidateLibraryCache = () => cache.clear();
+
+export const svcFor = (type) => (type === 'movie' ? radarr : sonarr);
+const keyFor = (type) => (type === 'movie' ? 'radarr' : 'sonarr');
+export const configuredFor = (type) => isConfigured[keyFor(type)]();
+
+function notConfigured(type) {
+  const e = new Error(`${type === 'movie' ? 'Radarr' : 'Sonarr'} n'est pas configuré`);
+  e.status = 400;
+  return e;
+}
+
+const coverUrl = (type, id) => `/api/library/${type}/${id}/cover`;
+
+/** "00:12:03" ou "1.02:03:04" → secondes */
+function parseTimeleft(t) {
+  if (!t) return null;
+  const m = String(t).match(/^(?:(\d+)\.)?(\d+):(\d+):(\d+)/);
+  if (!m) return null;
+  return (Number(m[1] || 0) * 86400) + Number(m[2]) * 3600 + Number(m[3]) * 60 + Number(m[4]);
+}
+
+const qualityName = (q) => q?.quality?.name || null;
+
+// ─── File d'attente ───
+
+async function queue(type) {
+  if (!configuredFor(type)) return [];
+  return cache.wrap(`queue:${type}`, async () => {
+    const r = await svcFor(type).client.get('/queue', {
+      page: 1,
+      pageSize: 200,
+      ...(type === 'movie' ? { includeMovie: true } : { includeSeries: true, includeEpisode: true }),
+    });
+    return (r.records || []).map((q) => ({
+      id: q.id,
+      type,
+      seriesId: q.seriesId ?? q.series?.id ?? null,
+      movieId: q.movieId ?? q.movie?.id ?? null,
+      episodeId: q.episodeId ?? q.episode?.id ?? null,
+      title:
+        type === 'movie'
+          ? `${q.movie?.title || q.title}${q.movie?.year ? ` (${q.movie.year})` : ''}`
+          : q.series
+            ? `${q.series.title} · ${q.episode ? `${q.episode.seasonNumber}×${String(q.episode.episodeNumber).padStart(2, '0')}` : ''}`
+            : q.title,
+      episodeTitle: q.episode?.title || null,
+      release: q.title,
+      progress: q.size ? Math.max(0, Math.min(1, 1 - q.sizeleft / q.size)) : 0,
+      size: q.size || 0,
+      timeleft: parseTimeleft(q.timeleft),
+      status: q.status,
+      state: q.trackedDownloadState || null,
+      health: q.trackedDownloadStatus || 'ok',
+      messages: [
+        ...(q.errorMessage ? [q.errorMessage] : []),
+        ...(q.statusMessages || []).flatMap((m) => m.messages || []),
+      ],
+      quality: qualityName(q.quality),
+      client: q.downloadClient || null,
+      downloadId: q.downloadId || null,
+    }));
+  });
+}
+
+// ─── Liste de la bibliothèque ───
+
+function seriesBadge(s, queued) {
+  const st = s.statistics || {};
+  const missing = Math.max(0, (st.episodeCount || 0) - (st.episodeFileCount || 0));
+  if (queued) return { kind: 'dl', label: `Téléchargement${queued > 1 ? ` (${queued})` : ''}` };
+  if (!s.monitored) return { kind: 'off', label: 'Non surveillée' };
+  if (missing) return { kind: 'miss', label: `${missing} épisode${missing > 1 ? 's' : ''} manquant${missing > 1 ? 's' : ''}` };
+  if (s.nextAiring) return { kind: 'next', label: 'Prochain ép.', date: s.nextAiring };
+  return { kind: 'ok', label: st.episodeCount ? 'Complète' : 'À jour' };
+}
+
+function movieBadge(m, queued) {
+  if (queued) return { kind: 'dl', label: 'Téléchargement' };
+  if (m.hasFile) return { kind: 'ok', label: 'Disponible' };
+  if (!m.monitored) return { kind: 'off', label: 'Non surveillé' };
+  if (m.isAvailable) return { kind: 'miss', label: 'Manquant' };
+  const date = m.digitalRelease || m.physicalRelease || m.inCinemas || null;
+  return { kind: 'next', label: 'Pas encore sorti', date };
+}
+
+export async function listLibrary(type) {
+  if (!configuredFor(type)) throw notConfigured(type);
+  const svc = svcFor(type);
+  return cache.wrap(`list:${type}`, async () => {
+    const [items, q, disks, profiles] = await Promise.all([
+      svc.client.get(type === 'movie' ? '/movie' : '/series'),
+      queue(type).catch(() => []),
+      svc.client.get('/diskspace').catch(() => []),
+      svc.client.qualityProfiles().catch(() => []),
+    ]);
+    const profileName = Object.fromEntries(profiles.map((p) => [p.id, p.name]));
+    const queuedBy = {};
+    for (const r of q) {
+      const k = type === 'movie' ? r.movieId : r.seriesId;
+      if (k) queuedBy[k] = (queuedBy[k] || 0) + 1;
+    }
+
+    const list = items.map((i) => {
+      const base = {
+        id: i.id,
+        type,
+        title: i.title,
+        sortTitle: i.sortTitle || i.title,
+        year: i.year || null,
+        monitored: i.monitored,
+        status: i.status,
+        added: i.added,
+        tmdbId: i.tmdbId || null,
+        poster: coverUrl(type, i.id),
+        qualityProfile: profileName[i.qualityProfileId] || null,
+        link: svc.link(i),
+      };
+      if (type === 'movie') {
+        return {
+          ...base,
+          sizeOnDisk: i.sizeOnDisk || i.movieFile?.size || 0,
+          hasFile: !!i.hasFile,
+          quality: qualityName(i.movieFile?.quality),
+          studio: i.studio || null,
+          badge: movieBadge(i, queuedBy[i.id]),
+        };
+      }
+      const st = i.statistics || {};
+      return {
+        ...base,
+        network: i.network || null,
+        seasonCount: st.seasonCount ?? (i.seasons || []).filter((s) => s.seasonNumber > 0).length,
+        episodeFileCount: st.episodeFileCount || 0,
+        episodeCount: st.episodeCount || 0,
+        sizeOnDisk: st.sizeOnDisk || 0,
+        nextAiring: i.nextAiring || null,
+        ended: i.status === 'ended',
+        badge: seriesBadge(i, queuedBy[i.id]),
+      };
+    });
+
+    const stats =
+      type === 'movie'
+        ? {
+            total: list.length,
+            available: list.filter((m) => m.hasFile).length,
+            missing: list.filter((m) => m.badge.kind === 'miss').length,
+            downloading: list.filter((m) => m.badge.kind === 'dl').length,
+          }
+        : {
+            total: list.length,
+            episodes: list.reduce((n, s) => n + s.episodeFileCount, 0),
+            episodesWanted: list.reduce((n, s) => n + s.episodeCount, 0),
+            missing: list.reduce((n, s) => n + Math.max(0, s.episodeCount - s.episodeFileCount), 0),
+            downloading: q.length,
+          };
+    stats.size = list.reduce((n, i) => n + (i.sizeOnDisk || 0), 0);
+    const roots = disks.filter((d) => d.totalSpace);
+    stats.free = roots.length ? Math.max(...roots.map((d) => d.freeSpace)) : null;
+
+    return { type, stats, items: list };
+  });
+}
+
+/** Proxy des affiches : Sonarr/Radarr les servent avec la clé API */
+export async function cover(type, id, file) {
+  if (!configuredFor(type)) throw notConfigured(type);
+  return svcFor(type).client.cover(Number(id), file);
+}
+
+// ─── Fiche de gestion ───
+
+async function jellyfinWatched(user, series) {
+  try {
+    const hist = await cache.wrap(`jfhist:${user.key}`, () => jellyfin.history(user.jellyfin), 5 * 60 * 1000);
+    const hit = hist.find(
+      (h) =>
+        h.type === 'tv' &&
+        ((series.tmdbId && Number(h.ids.tmdb) === series.tmdbId) || (series.tvdbId && Number(h.ids.tvdb) === series.tvdbId)),
+    );
+    return hit ? { episodes: hit.episodes, lastPlayed: hit.lastPlayed || null } : { episodes: 0 };
+  } catch {
+    return null;
+  }
+}
+
+function historyEvent(h) {
+  const kinds = {
+    grabbed: { icon: '↓', label: 'Envoyé au client de téléchargement' },
+    downloadFolderImported: { icon: '✔', label: 'Importé' },
+    downloadFailed: { icon: '⚠', label: 'Échec du téléchargement' },
+    episodeFileDeleted: { icon: '🗑', label: 'Fichier supprimé' },
+    movieFileDeleted: { icon: '🗑', label: 'Fichier supprimé' },
+    episodeFileRenamed: { icon: '✎', label: 'Fichier renommé' },
+    movieFileRenamed: { icon: '✎', label: 'Fichier renommé' },
+    downloadIgnored: { icon: '–', label: 'Téléchargement ignoré' },
+  };
+  const k = kinds[h.eventType] || { icon: '•', label: h.eventType };
+  const ep = h.episode ? `${h.episode.seasonNumber}×${String(h.episode.episodeNumber).padStart(2, '0')} ` : '';
+  return {
+    date: h.date,
+    icon: k.icon,
+    label: `${ep}${k.label}`.trim(),
+    kind: h.eventType,
+    source: h.sourceTitle || null,
+    quality: qualityName(h.quality),
+  };
+}
+
+export async function libraryItem(type, id, user) {
+  if (!configuredFor(type)) throw notConfigured(type);
+  const svc = svcFor(type);
+  id = Number(id);
+  const [profiles, q] = await Promise.all([svc.client.qualityProfiles().catch(() => []), queue(type).catch(() => [])]);
+  const profileList = profiles.map((p) => ({ id: p.id, name: p.name }));
+
+  if (type === 'movie') {
+    const [m, hist] = await Promise.all([
+      svc.client.get(`/movie/${id}`),
+      svc.client.get('/history/movie', { movieId: id }).catch(() => []),
+    ]);
+    const dl = q.filter((r) => r.movieId === id);
+    return {
+      type,
+      id,
+      title: m.title,
+      year: m.year,
+      tmdbId: m.tmdbId,
+      overview: m.overview,
+      poster: coverUrl(type, id),
+      fanart: `/api/library/${type}/${id}/cover?file=fanart`,
+      studio: m.studio,
+      runtime: m.runtime,
+      status: m.status,
+      monitored: m.monitored,
+      hasFile: m.hasFile,
+      isAvailable: m.isAvailable,
+      minimumAvailability: m.minimumAvailability,
+      path: m.path,
+      qualityProfileId: m.qualityProfileId,
+      profiles: profileList,
+      dates: { inCinemas: m.inCinemas || null, digitalRelease: m.digitalRelease || null, physicalRelease: m.physicalRelease || null },
+      file: m.movieFile
+        ? {
+            path: m.movieFile.relativePath,
+            size: m.movieFile.size,
+            quality: qualityName(m.movieFile.quality),
+            video: m.movieFile.mediaInfo?.videoCodec || null,
+            resolution: m.movieFile.mediaInfo?.resolution || null,
+            audio: m.movieFile.mediaInfo?.audioLanguages || null,
+            subtitles: m.movieFile.mediaInfo?.subtitles || null,
+          }
+        : null,
+      sizeOnDisk: m.sizeOnDisk || m.movieFile?.size || 0,
+      queue: dl,
+      history: (Array.isArray(hist) ? hist : hist.records || []).slice(0, 15).map(historyEvent),
+      link: svc.link(m),
+    };
+  }
+
+  const [s, episodes, files, hist] = await Promise.all([
+    svc.client.get(`/series/${id}`),
+    svc.client.get('/episode', { seriesId: id }),
+    svc.client.get('/episodefile', { seriesId: id }).catch(() => []),
+    svc.client.get('/history/series', { seriesId: id, includeEpisode: true }).catch(() => []),
+  ]);
+  const fileById = Object.fromEntries(files.map((f) => [f.id, f]));
+  const dlByEpisode = Object.fromEntries(q.filter((r) => r.seriesId === id).map((r) => [r.episodeId, r]));
+  const now = Date.now();
+
+  const seasons = (s.seasons || [])
+    .slice()
+    // saisons dans l'ordre, épisodes spéciaux (saison 0) à la fin
+    .sort((a, b) => (a.seasonNumber || 1e6) - (b.seasonNumber || 1e6))
+    .map((season) => {
+      const st = season.statistics || {};
+      return {
+        number: season.seasonNumber,
+        name: season.seasonNumber === 0 ? 'Épisodes spéciaux' : `Saison ${season.seasonNumber}`,
+        monitored: season.monitored,
+        episodeFileCount: st.episodeFileCount || 0,
+        episodeCount: st.episodeCount || 0,
+        totalEpisodeCount: st.totalEpisodeCount || 0,
+        sizeOnDisk: st.sizeOnDisk || 0,
+        episodes: episodes
+          .filter((e) => e.seasonNumber === season.seasonNumber)
+          .sort((a, b) => a.episodeNumber - b.episodeNumber)
+          .map((e) => {
+            const f = e.episodeFileId ? fileById[e.episodeFileId] : null;
+            const dl = dlByEpisode[e.id];
+            const aired = e.airDateUtc ? Date.parse(e.airDateUtc) <= now : false;
+            let state;
+            if (dl) state = { kind: 'dl', label: `↓ ${Math.round(dl.progress * 100)} %` };
+            else if (e.hasFile) state = { kind: 'ok', label: qualityName(f?.quality) || 'Disponible' };
+            else if (!e.monitored) state = { kind: 'off', label: 'Non surveillé' };
+            else if (!aired) state = { kind: 'up', label: 'À venir' };
+            else state = { kind: 'miss', label: 'Manquant' };
+            return {
+              id: e.id,
+              number: e.episodeNumber,
+              title: e.title,
+              airDate: e.airDateUtc || e.airDate || null,
+              monitored: e.monitored,
+              hasFile: e.hasFile,
+              size: f?.size || 0,
+              state,
+            };
+          }),
+      };
+    });
+
+  const st = s.statistics || {};
+  return {
+    type,
+    id,
+    title: s.title,
+    year: s.year,
+    tmdbId: s.tmdbId || null,
+    tvdbId: s.tvdbId || null,
+    overview: s.overview,
+    poster: coverUrl(type, id),
+    fanart: `/api/library/${type}/${id}/cover?file=fanart`,
+    network: s.network,
+    status: s.status,
+    ended: s.status === 'ended',
+    monitored: s.monitored,
+    seriesType: s.seriesType,
+    path: s.path,
+    qualityProfileId: s.qualityProfileId,
+    profiles: profileList,
+    nextAiring: s.nextAiring || null,
+    episodeFileCount: st.episodeFileCount || 0,
+    episodeCount: st.episodeCount || 0,
+    sizeOnDisk: st.sizeOnDisk || 0,
+    seasons,
+    queue: q.filter((r) => r.seriesId === id),
+    history: (Array.isArray(hist) ? hist : hist.records || []).slice(0, 15).map(historyEvent),
+    jellyfin: user ? await jellyfinWatched(user, { tmdbId: s.tmdbId, tvdbId: s.tvdbId }) : null,
+    link: svc.link(s),
+  };
+}
+
+// ─── Actions ───
+
+export async function runAction(type, id, action, body = {}) {
+  if (!configuredFor(type)) throw notConfigured(type);
+  const c = svcFor(type).client;
+  id = Number(id);
+  let result;
+  switch (action) {
+    case 'search':
+      result = type === 'movie' ? await c.command('MoviesSearch', { movieIds: [id] }) : await c.command('SeriesSearch', { seriesId: id });
+      break;
+    case 'refresh':
+      result = type === 'movie' ? await c.command('RefreshMovie', { movieIds: [id] }) : await c.command('RefreshSeries', { seriesId: id });
+      break;
+    case 'searchSeason':
+      result = await c.command('SeasonSearch', { seriesId: id, seasonNumber: Number(body.seasonNumber) });
+      break;
+    case 'searchEpisodes':
+      result = await c.command('EpisodeSearch', { episodeIds: (body.episodeIds || []).map(Number) });
+      break;
+    case 'monitorEpisodes':
+      result = await c.put('/episode/monitor', { episodeIds: (body.episodeIds || []).map(Number), monitored: !!body.monitored });
+      break;
+    case 'update': {
+      // monitored, qualityProfileId, et pour les séries : surveillance d'une saison
+      const path = type === 'movie' ? `/movie/${id}` : `/series/${id}`;
+      const item = await c.get(path);
+      if (body.monitored !== undefined) item.monitored = !!body.monitored;
+      if (body.qualityProfileId) item.qualityProfileId = Number(body.qualityProfileId);
+      if (type === 'tv' && body.season !== undefined) {
+        const season = item.seasons.find((s) => s.seasonNumber === Number(body.season.number));
+        if (season) season.monitored = !!body.season.monitored;
+      }
+      result = await c.put(path, item);
+      break;
+    }
+    case 'delete':
+      result = await c.del(type === 'movie' ? `/movie/${id}` : `/series/${id}`, {
+        deleteFiles: !!body.deleteFiles,
+        addImportExclusion: false,
+        ...(type === 'movie' ? { addImportListExclusion: false } : {}),
+      });
+      break;
+    default: {
+      const e = new Error(`Action inconnue : ${action}`);
+      e.status = 400;
+      throw e;
+    }
+  }
+  invalidateLibraryCache();
+  return { ok: true, command: result?.name || null };
+}
+
+// ─── À venir ───
+
+export async function calendar(days, user) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start.getTime() + days * 86400000);
+  const params = { start: start.toISOString(), end: end.toISOString(), unmonitored: true };
+  const items = [];
+  const warnings = [];
+
+  const [tvQ, mvQ] = await Promise.all([queue('tv').catch(() => []), queue('movie').catch(() => [])]);
+  const dlEp = new Map(tvQ.map((r) => [r.episodeId, r]));
+  const dlMv = new Map(mvQ.map((r) => [r.movieId, r]));
+
+  let watched = [];
+  if (user) {
+    watched = await cache
+      .wrap(`jfhist:${user.key}`, () => jellyfin.history(user.jellyfin), 5 * 60 * 1000)
+      .catch(() => []);
+  }
+  const watchedTv = new Set(watched.filter((h) => h.type === 'tv').flatMap((h) => [`tmdb:${h.ids.tmdb}`, `tvdb:${h.ids.tvdb}`]));
+
+  if (configuredFor('tv')) {
+    try {
+      const eps = await sonarr.client.get('/calendar', { ...params, includeSeries: true });
+      for (const e of eps) {
+        const dl = dlEp.get(e.id);
+        items.push({
+          type: 'tv',
+          date: e.airDateUtc || e.airDate,
+          libraryId: e.seriesId,
+          title: e.series?.title || '',
+          subtitle: `${e.seasonNumber}×${String(e.episodeNumber).padStart(2, '0')}${e.title ? ` · « ${e.title} »` : ''}`,
+          network: e.series?.network || null,
+          poster: coverUrl('tv', e.seriesId),
+          state: dl
+            ? { kind: 'dl', label: `↓ ${Math.round(dl.progress * 100)} %` }
+            : e.hasFile
+              ? { kind: 'ok', label: '✔ Dispo' }
+              : !e.monitored
+                ? { kind: 'off', label: 'Non surveillé' }
+                : { kind: 'up', label: Date.parse(e.airDateUtc) <= Date.now() ? 'Recherche…' : 'À venir' },
+          watched: watchedTv.has(`tmdb:${e.series?.tmdbId}`) || watchedTv.has(`tvdb:${e.series?.tvdbId}`),
+        });
+      }
+    } catch (err) {
+      warnings.push(`Sonarr : ${err.message}`);
+    }
+  }
+
+  if (configuredFor('movie')) {
+    try {
+      const movies = await radarr.client.get('/calendar', params);
+      const labels = { inCinemas: 'Sortie au cinéma', digitalRelease: 'Sortie numérique', physicalRelease: 'Sortie DVD / Blu-ray' };
+      for (const m of movies) {
+        for (const [field, label] of Object.entries(labels)) {
+          const d = m[field];
+          if (!d || Date.parse(d) < start.getTime() || Date.parse(d) > end.getTime()) continue;
+          const dl = dlMv.get(m.id);
+          items.push({
+            type: 'movie',
+            date: d,
+            allDay: true,
+            libraryId: m.id,
+            title: m.title,
+            subtitle: `Film · ${label.toLowerCase()}`,
+            network: m.studio || null,
+            poster: coverUrl('movie', m.id),
+            state: dl
+              ? { kind: 'dl', label: `↓ ${Math.round(dl.progress * 100)} %` }
+              : m.hasFile
+                ? { kind: 'ok', label: '✔ Dispo' }
+                : !m.monitored
+                  ? { kind: 'off', label: 'Non surveillé' }
+                  : { kind: 'mv', label: 'Radarr' },
+            watched: false,
+          });
+        }
+      }
+    } catch (err) {
+      warnings.push(`Radarr : ${err.message}`);
+    }
+  }
+
+  items.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  return { start: start.toISOString(), end: end.toISOString(), items, warnings };
+}
+
+// ─── Activité ───
+
+export async function activity() {
+  const types = ['tv', 'movie'].filter(configuredFor);
+  const warnings = [];
+  const safe = (label, p, fallback) =>
+    p.catch((e) => {
+      warnings.push(`${label} : ${e.message}`);
+      return fallback;
+    });
+
+  const [queues, histories, healths, disks, torrents] = await Promise.all([
+    Promise.all(types.map((t) => safe(t === 'tv' ? 'Sonarr' : 'Radarr', queue(t), []))),
+    Promise.all(
+      types.map((t) =>
+        safe(
+          t === 'tv' ? 'Sonarr' : 'Radarr',
+          svcFor(t).client.get('/history', {
+            page: 1,
+            pageSize: 40,
+            sortKey: 'date',
+            sortDirection: 'descending',
+            ...(t === 'movie' ? { includeMovie: true } : { includeSeries: true, includeEpisode: true }),
+          }),
+          { records: [] },
+        ).then((r) =>
+          (r.records || []).map((h) => ({
+            ...historyEvent(h),
+            type: t,
+            libraryId: t === 'movie' ? h.movieId : h.seriesId,
+            title: t === 'movie' ? h.movie?.title || h.sourceTitle : h.series?.title || h.sourceTitle,
+          })),
+        ),
+      ),
+    ),
+    Promise.all(types.map((t) => svcFor(t).client.get('/health').catch(() => []).then((h) => h.map((x) => ({ ...x, service: t === 'tv' ? 'Sonarr' : 'Radarr' }))))),
+    Promise.all(types.map((t) => svcFor(t).client.get('/diskspace').catch(() => []).then((d) => d.map((x) => ({ ...x, service: t === 'tv' ? 'Sonarr' : 'Radarr' }))))),
+    isConfigured.qbittorrent() ? qbittorrent.torrents().catch(() => null) : null,
+  ]);
+
+  const q = queues.flat();
+  // Torrents qBittorrent non gérés par Sonarr/Radarr
+  const managed = new Set(q.map((r) => (r.downloadId || '').toLowerCase()));
+  const otherTorrents = torrents
+    ? torrents.torrents.filter((t) => !managed.has(t.hash.toLowerCase()) && t.progress < 1)
+    : [];
+
+  const alerts = [
+    ...healths.flat().filter((h) => h.type === 'warning' || h.type === 'error').map((h) => ({ level: h.type, text: `${h.service} : ${h.message}` })),
+    ...disks
+      .flat()
+      .filter((d) => d.totalSpace && d.freeSpace / d.totalSpace < 0.05)
+      .map((d) => ({ level: 'warning', text: `${d.service} : ${d.path} presque plein (${Math.round(d.freeSpace / 1e9)} Go libres)` })),
+  ];
+  const seen = new Set();
+  const dedupAlerts = alerts.filter((a) => (seen.has(a.text) ? false : seen.add(a.text)));
+
+  const recent = histories
+    .flat()
+    .filter((h) => ['downloadFolderImported', 'downloadFailed', 'grabbed'].includes(h.kind))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .slice(0, 40);
+
+  return {
+    queue: q,
+    transfer: torrents?.transfer || null,
+    otherTorrents,
+    recent,
+    alerts: dedupAlerts,
+    warnings,
+  };
+}
+
+export async function missing() {
+  const out = { tv: [], movie: [], totals: { tv: 0, movie: 0 } };
+  if (configuredFor('tv')) {
+    const r = await sonarr.client.get('/wanted/missing', {
+      page: 1,
+      pageSize: 100,
+      sortKey: 'airDateUtc',
+      sortDirection: 'descending',
+      includeSeries: true,
+      monitored: true,
+    });
+    out.totals.tv = r.totalRecords || 0;
+    out.tv = (r.records || []).map((e) => ({
+      episodeId: e.id,
+      libraryId: e.seriesId,
+      title: e.series?.title || '',
+      subtitle: `${e.seasonNumber}×${String(e.episodeNumber).padStart(2, '0')}${e.title ? ` · ${e.title}` : ''}`,
+      date: e.airDateUtc || e.airDate,
+    }));
+  }
+  if (configuredFor('movie')) {
+    const movies = (await listLibrary('movie')).items.filter((m) => m.badge.kind === 'miss');
+    out.totals.movie = movies.length;
+    out.movie = movies.map((m) => ({ libraryId: m.id, title: m.title, subtitle: m.year ? String(m.year) : '', date: null }));
+  }
+  return out;
+}
+
+export async function searchAllMissing(type) {
+  if (!configuredFor(type)) throw notConfigured(type);
+  const c = svcFor(type).client;
+  await (type === 'movie' ? c.command('MissingMoviesSearch') : c.command('MissingEpisodeSearch'));
+  return { ok: true };
+}
+
+/** Actions sur un élément de la file d'attente */
+export async function queueAction(type, queueId, action) {
+  if (!configuredFor(type)) throw notConfigured(type);
+  const c = svcFor(type).client;
+  if (action === 'retry') {
+    await c.command('RefreshMonitoredDownloads');
+  } else if (action === 'remove') {
+    await c.del(`/queue/${Number(queueId)}`, { removeFromClient: true, blocklist: false });
+  } else if (action === 'blocklist') {
+    // Retire, met la release sur liste noire et relance une recherche
+    await c.del(`/queue/${Number(queueId)}`, { removeFromClient: true, blocklist: true, skipRedownload: false });
+  } else {
+    const e = new Error(`Action inconnue : ${action}`);
+    e.status = 400;
+    throw e;
+  }
+  invalidateLibraryCache();
+  return { ok: true };
+}

@@ -1,0 +1,27 @@
+// Petits utilitaires d'affichage partagés
+export { formatBytes } from './api.js';
+
+const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+
+export function relDate(d) {
+  if (!d) return '';
+  const diff = Date.parse(d) - Date.now();
+  const abs = Math.abs(diff);
+  if (abs < 3600e3) return rtf.format(Math.round(diff / 60e3), 'minute');
+  if (abs < 86400e3) return rtf.format(Math.round(diff / 3600e3), 'hour');
+  if (abs < 7 * 86400e3) return rtf.format(Math.round(diff / 86400e3), 'day');
+  return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export const shortDate = (d) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+export const dayLabel = (d) => new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
+export const hour = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+export function duration(sec) {
+  if (sec == null) return '';
+  if (sec < 60) return `${sec} s`;
+  if (sec < 3600) return `${Math.round(sec / 60)} min`;
+  return `${Math.floor(sec / 3600)} h ${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`;
+}
+
+export const pad2 = (n) => String(n).padStart(2, '0');

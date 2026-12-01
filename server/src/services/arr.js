@@ -13,6 +13,13 @@ export function arrClient(cfg, name) {
     name,
     get: (p, params) => call('GET', p, undefined, params),
     post: (p, body) => call('POST', p, body),
+    put: (p, body, params) => call('PUT', p, body, params),
+    del: (p, params) => call('DELETE', p, undefined, params),
+    /** Lance une commande (recherche, actualisation…) */
+    command: (name, args = {}) => call('POST', '/command', { name, ...args }),
+    /** Image d'affiche servie par Sonarr/Radarr (évite de dépendre d'hôtes externes) */
+    cover: (id, file = 'poster-500.jpg') =>
+      request(`${cfg.url}/MediaCover/${id}/${file}`, { headers: { 'X-Api-Key': cfg.apiKey }, raw: true, timeout: 20000 }),
     async ping() {
       const s = await call('GET', '/system/status');
       return `${name} ${s.version}`;

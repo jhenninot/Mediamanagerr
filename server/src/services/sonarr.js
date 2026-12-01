@@ -5,6 +5,7 @@ import { tmdb } from './tmdb.js';
 const client = arrClient(config.sonarr, 'Sonarr');
 
 export const sonarr = {
+  client,
   /** Page de la série dans l'interface Sonarr (URL publique si renseignée) */
   link: (s) => (s.titleSlug ? `${config.sonarr.publicUrl || config.sonarr.url}/series/${s.titleSlug}` : null),
   ping: () => client.ping(),
