@@ -23,7 +23,9 @@ function notConfigured(type) {
   return e;
 }
 
-const coverUrl = (type, id) => `/api/library/${type}/${id}/cover`;
+// v= : change l'URL pour ne pas réutiliser des réponses mises en cache par une ancienne version
+const COVER_V = 2;
+const coverUrl = (type, id) => `/api/library/${type}/${id}/cover?v=${COVER_V}`;
 
 /** "00:12:03" ou "1.02:03:04" → secondes */
 function parseTimeleft(t) {
@@ -318,7 +320,7 @@ export async function libraryItem(type, id, user) {
       tmdbId: m.tmdbId,
       overview: m.overview,
       poster: coverUrl(type, id),
-      fanart: `/api/library/${type}/${id}/cover?file=fanart`,
+      fanart: `/api/library/${type}/${id}/cover?file=fanart&v=${COVER_V}`,
       studio: m.studio,
       runtime: m.runtime,
       status: m.status,
@@ -409,7 +411,7 @@ export async function libraryItem(type, id, user) {
     tvdbId: s.tvdbId || null,
     overview: s.overview,
     poster: coverUrl(type, id),
-    fanart: `/api/library/${type}/${id}/cover?file=fanart`,
+    fanart: `/api/library/${type}/${id}/cover?file=fanart&v=${COVER_V}`,
     network: s.network,
     status: s.status,
     ended: s.status === 'ended',
