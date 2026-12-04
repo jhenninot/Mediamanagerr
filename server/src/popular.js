@@ -42,6 +42,7 @@ async function rowDefs(type, user) {
     subtitle: mine.has(p.key) ? 'dans vos abonnements' : '',
     path: `/discover/${type}`,
     params: { ...STREAM, with_watch_providers: p.ids.join('|'), sort_by: 'popularity.desc' },
+    provider: p.key,
   });
 
   const defs = new Map();
@@ -82,7 +83,7 @@ async function genreNames(type) {
   }
 }
 
-async function loadRow(type, key, def, page, ctx) {
+async function fetchPage(type, def, page, ctx) {
   const r = await tmdb.get(def.path, { ...def.params, page });
   const results = (r.results || []).filter((x) => x.poster_path);
   const items = results.map((x) => formatItem(type, x, { genres: ctx.genres, img: IMG }));
@@ -92,7 +93,28 @@ async function loadRow(type, key, def, page, ctx) {
     i.owned = ctx.owned.get(i.tmdbId) || null;
     i.date = results[n].release_date || results[n].first_air_date || null;
   });
-  return { key, title: def.title, subtitle: def.subtitle, rank: !!def.rank, page, totalPages: Math.min(r.total_pages || 1, 20), items };
+  return { items, totalPages: Math.min(r.total_pages || 1, 20) };
+}
+
+// Une rangée « Populaire sur X » trop vidée par le filtrage va chercher la page suivante
+const MIN_ITEMS = 12;
+const MAX_EXTRA_PAGES = 2;
+
+async function loadRow(type, key, def, page, ctx) {
+  let { items, totalPages } = await fetchPage(type, def, page, ctx);
+  if (def.provider) {
+    // La recherche TMDB par service (discover) s'appuie sur un index qui peut être en retard sur
+    // la fiche du titre : on ne garde que ce que la fiche donne réellement disponible sur X en France.
+    const onProvider = (i) => !i.watch || i.watch.stream.some((p) => p.key === def.provider);
+    items = items.filter(onProvider);
+    for (let n = 0; n < MAX_EXTRA_PAGES && items.length < MIN_ITEMS && page < totalPages; n++) {
+      page += 1;
+      const next = await fetchPage(type, def, page, ctx);
+      const seen = new Set(items.map((i) => i.tmdbId));
+      items.push(...next.items.filter((i) => onProvider(i) && !seen.has(i.tmdbId)));
+    }
+  }
+  return { key, title: def.title, subtitle: def.subtitle, rank: !!def.rank, page, totalPages, items };
 }
 
 async function context(type, user) {
