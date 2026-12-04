@@ -32,7 +32,8 @@ const STREAMING_SEARCH = [
   [/^netflix/, (q) => `https://www.netflix.com/search?q=${q}`],
   [/^amazon prime video|^prime video/, (q) => `https://www.primevideo.com/search/ref=atv_nb_sug?phrase=${q}`],
   [/^disney/, (q) => `https://www.disneyplus.com/search?q=${q}`],
-  [/^canal\+/, (q) => `https://www.canalplus.com/recherche/?q=${q}`],
+  // la recherche Canal+ n'ouvre pas l'appli sur les résultats : la fiche Google « Où regarder » mène au titre dans Canal+
+  [/^canal\+/, (q) => `https://www.google.com/search?q=${q}${encodeURIComponent(' regarder sur Canal+')}`],
   [/^apple tv(\+| plus)?$/, (q) => `https://tv.apple.com/fr/search?term=${q}`],
   [/^max\b|^hbo max/, (q) => `https://play.max.com/search?q=${q}`],
   [/^paramount/, (q) => `https://www.paramountplus.com/fr/search/?q=${q}`],
@@ -81,6 +82,7 @@ export function jellyfinAppLink(item) {
  * mais ignore la recherche transmise. On copie donc le titre pour qu'il n'y ait plus qu'à le coller.
  */
 export function onStreamingClick(title, providerName, notify) {
+  if (/^canal\+/i.test(providerName || '')) return; // passe par Google, rien à coller
   const touch = window.matchMedia?.('(pointer: coarse)').matches;
   if (!touch || !navigator.clipboard?.writeText) return;
   navigator.clipboard
