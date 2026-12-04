@@ -22,14 +22,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
       - name: Construire l'APK
         working-directory: android
+        # le SDK Android est déjà installé sur les machines GitHub (ANDROID_HOME)
         run: gradle --no-daemon assembleRelease
 
       - name: Publier dans la release tv-latest
