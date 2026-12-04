@@ -59,7 +59,10 @@ async function rowDefs(type, user) {
   // (tant que rien n'est réglé, les gratuits sont cochés d'office : on ne les met pas en avant)
   const checked = catalog.filter((p) => mine.has(p.key) && (!p.free || settings.configured));
   const ordered = [...checked.filter((p) => !p.free), ...checked.filter((p) => p.free)];
-  const subs = ordered.slice(0, MAX_HOME_PROVIDERS);
+  // Rangées choisies par l'utilisateur (« Personnaliser les rangées »), dans son ordre
+  const subs = Array.isArray(settings.rows)
+    ? settings.rows.map((k) => catalog.find((p) => p.key === k)).filter(Boolean)
+    : ordered.slice(0, MAX_HOME_PROVIDERS);
   for (const p of subs) defs.set(`p-${p.key}`, prov(p));
   defs.set('best', { title: 'Les mieux notés', subtitle: 'de tous les temps', path: `/${type}/top_rated`, params: isMovie ? { region: config.region } : {} });
 
@@ -74,12 +77,12 @@ async function rowDefs(type, user) {
     add('upcoming', { title: 'Prochainement au cinéma', subtitle: 'sorties à venir en France', path: '/movie/upcoming', params: { region: config.region } });
     add('streamnew', { title: 'Nouveautés en streaming', subtitle: 'sorties récentes sur les plateformes', path: '/discover/movie', params: { ...STREAM, 'primary_release_date.gte': daysAgo(180), sort_by: 'popularity.desc' } });
   }
-  for (const p of ordered.slice(MAX_HOME_PROVIDERS)) add(`p-${p.key}`, prov(p));
-  for (const p of catalog.filter((p) => BIG.includes(p.key) && !checked.includes(p)).slice(0, 5)) add(`p-${p.key}`, prov(p));
+  for (const p of ordered.filter((p) => !subs.includes(p))) add(`p-${p.key}`, prov(p));
+  for (const p of catalog.filter((p) => BIG.includes(p.key) && !checked.includes(p) && !subs.includes(p)).slice(0, 5)) add(`p-${p.key}`, prov(p));
   for (const [key, name, id] of GENRES[type]) add(`g-${key}`, { title: name, subtitle: `${label} populaires`, path: `/discover/${type}`, params: { with_genres: id, sort_by: 'popularity.desc', 'vote_count.gte': 100 } });
 
   const home = ['top', 'fresh', ...subs.map((p) => `p-${p.key}`), 'best'];
-  return { defs, home, explore };
+  return { defs, home, explore, providers: subs.map((p) => p.key), custom: Array.isArray(settings.rows) };
 }
 
 async function genreNames(type) {
@@ -137,9 +140,9 @@ function checkTmdb() {
 /** Rangées de l'accueil « Populaires » + liste des catégories d'Explorer */
 export async function popularHome(type, user) {
   checkTmdb();
-  const [{ defs, home, explore }, ctx] = await Promise.all([rowDefs(type, user), context(type, user)]);
+  const [{ defs, home, explore, providers, custom }, ctx] = await Promise.all([rowDefs(type, user), context(type, user)]);
   const rows = (await Promise.all(home.map((k) => loadRow(type, k, defs.get(k), 1, ctx).catch(() => null)))).filter((r) => r?.items.length);
-  return { type, rows, explore: explore.map((k) => ({ key: k, title: defs.get(k).title })) };
+  return { type, rows, providers, custom, explore: explore.map((k) => ({ key: k, title: defs.get(k).title })) };
 }
 
 /** Une rangée, page par page (« Tout voir », Explorer) */

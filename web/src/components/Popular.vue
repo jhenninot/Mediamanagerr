@@ -1,10 +1,11 @@
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useBackClose } from '../backClose.js';
-import { api, session } from '../api.js';
+import { api, session, streaming, saveStreaming } from '../api.js';
+import RowsPanel from './RowsPanel.vue';
 import PosterTile from './PosterTile.vue';
 import FavButton from './FavButton.vue';
-import { ChevronLeft, ChevronRight, Compass, TriangleAlert, X, Star, Plus, Info, Check } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Compass, TriangleAlert, X, Star, Plus, Info, Check, SlidersHorizontal, Ellipsis, EyeOff, ArrowUp, ArrowDown } from 'lucide-vue-next';
 
 // Écran « Populaires en France » : rangées défilantes, Explorer et liste « Tout voir »
 const props = defineProps({
@@ -51,9 +52,9 @@ async function load() {
   }
 }
 onMounted(load);
-// Abonnements modifiés (la page reste en mémoire) : on recharge les rangées « Populaire sur… »
+// Abonnements ou rangées choisies modifiés (la page reste en mémoire) : on recharge les rangées « Populaire sur… »
 watch(
-  () => [...props.mine].sort().join('|'),
+  () => [...props.mine].sort().join('|') + '#' + JSON.stringify(streaming.rows),
   (now, before) => {
     if (home.value && now !== before) load();
   },
@@ -143,15 +144,50 @@ function markOwned(tmdbId, label) {
   const rows = [...(home.value?.rows || []), explored.value, full.value].filter(Boolean);
   for (const r of rows) for (const i of r.items) if (i.tmdbId === tmdbId) i.owned = label;
 }
+
+// ─── Rangées « Populaire sur… » choisies par l'utilisateur ───
+const customizing = ref(false);
+const menuFor = ref(''); // rangée dont le menu ⋯ est ouvert
+const provKey = (row) => (row.key.startsWith('p-') ? row.key.slice(2) : '');
+function toggleMenu(row) {
+  menuFor.value = menuFor.value === row.key ? '' : row.key;
+}
+async function rowAction(row, action) {
+  menuFor.value = '';
+  const keys = [...(home.value?.providers || [])];
+  const n = keys.indexOf(provKey(row));
+  if (n < 0) return;
+  if (action === 'hide') keys.splice(n, 1);
+  else {
+    const to = n + (action === 'up' ? -1 : 1);
+    if (to < 0 || to >= keys.length) return;
+    [keys[n], keys[to]] = [keys[to], keys[n]];
+  }
+  try {
+    await saveStreaming({ rows: keys }); // la mise à jour de streaming.rows recharge les rangées
+  } catch (e) {
+    error.value = e.message;
+  }
+}
+const provIndex = (row) => (home.value?.providers || []).indexOf(provKey(row));
+const closeMenu = (e) => {
+  if (!e.target.closest?.('.rowmenu')) menuFor.value = '';
+};
+onMounted(() => window.addEventListener('click', closeMenu));
+onBeforeUnmount(() => window.removeEventListener('click', closeMenu));
+
 defineExpose({ reload: load, markOwned });
 </script>
 
 <template>
   <div class="popular">
-    <label class="hide-owned">
-      <button class="toggle" :class="{ on: hideOwned }" role="switch" :aria-checked="hideOwned" @click="hideOwned = !hideOwned"></button>
-      <span>Masquer ce que j'ai déjà <span class="muted">(vu, dans Jellyfin ou dans {{ target }})</span></span>
-    </label>
+    <div class="topbar">
+      <label class="hide-owned">
+        <button class="toggle" :class="{ on: hideOwned }" role="switch" :aria-checked="hideOwned" @click="hideOwned = !hideOwned"></button>
+        <span>Masquer ce que j'ai déjà <span class="muted">(vu, dans Jellyfin ou dans {{ target }})</span></span>
+      </label>
+      <button v-if="home" class="custom" @click="customizing = true"><SlidersHorizontal /><span>Personnaliser les rangées</span></button>
+    </div>
 
     <div v-if="loading && !home" class="spinner"></div>
     <p v-else-if="error && !home" class="error"><TriangleAlert /> {{ error }}</p>
@@ -167,6 +203,15 @@ defineExpose({ reload: load, markOwned });
             <button class="icon-only ghost arrow" title="Précédent" @click="scroll(row.key, -1)"><ChevronLeft /></button>
             <button class="icon-only ghost arrow" title="Suivant" @click="scroll(row.key, 1)"><ChevronRight /></button>
             <a href="#" class="all" @click.prevent="openAll(row)">Tout voir</a>
+            <div v-if="provIndex(row) >= 0" class="rowmenu">
+              <button class="icon-only ghost" title="Options de la rangée" :aria-expanded="menuFor === row.key" @click="toggleMenu(row)"><Ellipsis /></button>
+              <div v-if="menuFor === row.key" class="menu" role="menu">
+                <button role="menuitem" @click="rowAction(row, 'hide')"><EyeOff />Masquer cette rangée</button>
+                <button role="menuitem" :disabled="provIndex(row) === 0" @click="rowAction(row, 'up')"><ArrowUp />Monter</button>
+                <button role="menuitem" :disabled="provIndex(row) === home.providers.length - 1" @click="rowAction(row, 'down')"><ArrowDown />Descendre</button>
+                <button role="menuitem" @click="(menuFor = ''), (customizing = true)"><SlidersHorizontal />Personnaliser…</button>
+              </div>
+            </div>
           </div>
         </header>
         <div :ref="(el) => (scrollers[row.key] = el)" class="strip" :class="{ ranked: row.rank }">
@@ -210,6 +255,8 @@ defineExpose({ reload: load, markOwned });
       </section>
     </template>
 
+    <RowsPanel v-if="customizing" :providers="home?.providers || []" @close="customizing = false" />
+
     <!-- Liste complète, classée -->
     <div v-if="full" class="backdrop" @click.self="closeAll">
       <div class="sheet" role="dialog" aria-modal="true">
@@ -250,7 +297,17 @@ defineExpose({ reload: load, markOwned });
 </template>
 
 <style scoped>
-.hide-owned { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; margin: 0 0 6px; cursor: pointer; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 6px; }
+.hide-owned { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; cursor: pointer; }
+.custom { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 12px; }
+.custom .lucide { width: 16px; height: 16px; margin: 0; }
+.rowmenu { position: relative; margin-left: 4px; }
+.rowmenu > button { padding: 4px; }
+.menu { position: absolute; right: 0; top: 100%; z-index: 12; min-width: 210px; background: var(--panel-2); border: 1px solid #333949; border-radius: 10px; padding: 4px; box-shadow: 0 10px 30px #000b; display: flex; flex-direction: column; }
+.menu button { display: flex; align-items: center; gap: 9px; background: none; padding: 8px 10px; text-align: left; font-size: 13.5px; border-radius: 7px; }
+.menu button:hover:not(:disabled) { background: #2e3340; }
+.menu button:disabled { opacity: .4; }
+.menu .lucide { width: 16px; height: 16px; margin: 0; color: var(--muted); }
 .row { margin: 18px 0 8px; }
 .row header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 h2 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 8px; }

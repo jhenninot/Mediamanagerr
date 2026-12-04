@@ -19,6 +19,8 @@ export const providerKey = (name) => {
 const APPLE_SUB = 350;
 const logo = (p) => (p ? `${IMG}w92${p}` : null);
 const FILTERS = ['all', 'off', 'on'];
+// Rangées « Populaire sur… » qu'un utilisateur peut afficher sur l'accueil
+export const MAX_ROWS = 8;
 
 /** Services proposés en France (films + séries), dédoublonnés, par popularité */
 export async function providerCatalog() {
@@ -54,6 +56,7 @@ export async function streamingSettings(user) {
     configured: saved.providers !== null,
     selected: saved.providers ?? providers.filter((p) => p.free).map((p) => p.key),
     filter: saved.filter,
+    rows: saved.rows, // rangées « Populaire sur… » choisies (null : vos services cochés)
   };
 }
 
@@ -62,6 +65,10 @@ export function updateStreaming(user, body = {}) {
   if (body.providers !== undefined) {
     if (!Array.isArray(body.providers) || body.providers.length > 200) throw Object.assign(new Error('providers doit être une liste'), { status: 400 });
     patch.providers = [...new Set(body.providers.map((k) => providerKey(k)).filter(Boolean))];
+  }
+  if (body.rows !== undefined) {
+    if (body.rows !== null && (!Array.isArray(body.rows) || body.rows.length > MAX_ROWS)) throw Object.assign(new Error(`rows doit être une liste de ${MAX_ROWS} services au plus`), { status: 400 });
+    patch.rows = body.rows && [...new Set(body.rows.map((k) => providerKey(k)).filter(Boolean))];
   }
   if (body.filter !== undefined) {
     if (!FILTERS.includes(body.filter)) throw Object.assign(new Error('filtre inconnu'), { status: 400 });
