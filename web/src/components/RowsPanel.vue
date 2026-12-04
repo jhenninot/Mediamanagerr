@@ -12,9 +12,12 @@ const emit = defineEmits(['close']);
 useBackClose(() => emit('close'));
 
 const MAX = 8; // même limite que le serveur
+const OTHERS = 14; // services proposés d'emblée hors recherche
+// Ni boutiques ni agrégateurs : pas de vraie rangée « Populaire sur… » à en tirer
+const NOT_A_SERVICE = /justwatch|store$/i;
 const catalog = ref([]);
 const mine = ref(new Set());
-const list = ref([]); // { key, name, logo, on }
+const list = ref([]); // rangées affichées, dans l'ordre : { key, name, logo }
 const query = ref('');
 const loading = ref(true);
 const saving = ref(false);
@@ -24,40 +27,37 @@ const brokenLogo = ref(new Set());
 onMounted(async () => {
   try {
     const r = await loadStreaming();
-    catalog.value = r.providers;
+    catalog.value = r.providers.filter((p) => !NOT_A_SERVICE.test(p.name));
     mine.value = new Set(r.selected);
     const byKey = new Map(r.providers.map((p) => [p.key, p]));
-    const shown = props.providers.map((k) => byKey.get(k)).filter(Boolean);
-    // puis vos autres services cochés (abonnements d'abord), désactivés
-    const others = r.providers.filter((p) => mine.value.has(p.key) && !props.providers.includes(p.key)).sort((a, b) => a.free - b.free);
-    list.value = [...shown.map((p) => item(p, true)), ...others.map((p) => item(p, false))];
+    list.value = props.providers.map((k) => byKey.get(k)).filter(Boolean).map(item);
   } catch (e) {
     error.value = e.message;
   } finally {
     loading.value = false;
   }
 });
-const item = (p, on) => ({ key: p.key, name: p.name, logo: p.logo, on });
+const item = (p) => ({ key: p.key, name: p.name, logo: p.logo });
 
-const onCount = computed(() => list.value.filter((i) => i.on).length);
-const full = computed(() => onCount.value >= MAX);
-function toggle(i) {
-  if (!i.on && full.value) return;
-  i.on = !i.on;
-}
+const full = computed(() => list.value.length >= MAX);
 
-// Recherche d'un service à ajouter (même sans abonnement)
-const matches = computed(() => {
+// Services non affichés : vos services cochés d'abord, puis les plus populaires en France ;
+// la recherche porte sur tout le catalogue
+const others = computed(() => {
+  const shown = new Set(list.value.map((i) => i.key));
+  const rest = catalog.value.filter((p) => !shown.has(p.key));
   const q = query.value.trim().toLowerCase();
-  if (!q) return [];
-  const have = new Set(list.value.map((i) => i.key));
-  return catalog.value.filter((p) => !have.has(p.key) && p.name.toLowerCase().includes(q)).slice(0, 6);
+  if (q) return rest.filter((p) => p.name.toLowerCase().includes(q));
+  const yours = rest.filter((p) => mine.value.has(p.key)).sort((a, b) => a.free - b.free);
+  const popular = rest.filter((p) => !mine.value.has(p.key)).slice(0, Math.max(OTHERS - yours.length, 6));
+  return [...yours, ...popular];
 });
-function addService(p) {
-  // ajouté juste après les rangées actives
-  const n = list.value.filter((i) => i.on).length;
-  list.value.splice(n, 0, item(p, !full.value));
-  query.value = '';
+function show(p) {
+  if (full.value) return;
+  list.value.push(item(p));
+}
+function hide(i) {
+  list.value = list.value.filter((x) => x.key !== i.key);
 }
 
 // Glisser-déposer à la souris comme au doigt (poignée ⋮⋮)
@@ -106,7 +106,7 @@ async function save(rows) {
     saving.value = false;
   }
 }
-const submit = () => save(list.value.filter((i) => i.on).map((i) => i.key));
+const submit = () => save(list.value.map((i) => i.key));
 const reset = () => save(null);
 </script>
 
@@ -118,30 +118,34 @@ const reset = () => save(null);
         <h2>Rangées « Populaire sur… »</h2>
         <button class="icon-only ghost" title="Fermer" @click="emit('close')"><X /></button>
       </header>
-      <p class="muted intro">Activez les services à afficher et glissez-les pour choisir l'ordre. Vous pouvez ajouter un service même sans abonnement.</p>
+      <p class="muted intro">Glissez les rangées affichées pour choisir l'ordre. Vous pouvez aussi afficher un service auquel vous n'êtes pas abonné.</p>
 
       <div v-if="loading" class="spinner small"></div>
       <template v-else>
-        <div class="search-wrap">
-          <label class="search"><Search /><input v-model="query" type="search" placeholder="Ajouter un service…" /></label>
-          <ul v-if="matches.length" class="matches">
-            <li v-for="p in matches" :key="p.key">
-              <button @click="addService(p)"><img v-if="p.logo" :src="p.logo" alt="" />{{ p.name }}</button>
-            </li>
-          </ul>
-        </div>
-
+        <h3>Affichées <span class="muted">· {{ list.length }} sur {{ MAX }} au plus</span></h3>
         <ul class="list" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd">
-          <li v-for="(i, n) in list" :key="i.key" :ref="(el) => (lis[n] = el)" :class="{ off: !i.on, drag: dragging === n }">
+          <li v-for="(i, n) in list" :key="i.key" :ref="(el) => (lis[n] = el)" :class="{ drag: dragging === n }">
             <button class="grip ghost" title="Glisser pour déplacer" aria-label="Déplacer" @pointerdown.prevent="dragStart($event, n)" @keydown.up.prevent="nudge(n, -1)" @keydown.down.prevent="nudge(n, 1)"><GripVertical /></button>
             <img v-if="i.logo && !brokenLogo.has(i.key)" :src="i.logo" alt="" class="logo" @error="brokenLogo = new Set([...brokenLogo, i.key])" />
             <span v-else class="logo ph">{{ i.name[0] }}</span>
             <span class="nm">{{ i.name }}<span v-if="mine.has(i.key)" class="muted tag"> · vos services</span></span>
-            <button class="toggle" :class="{ on: i.on }" role="switch" :aria-checked="i.on" :disabled="!i.on && full" :title="!i.on && full ? `${MAX} rangées au plus` : ''" @click="toggle(i)"></button>
+            <button class="toggle on" role="switch" aria-checked="true" title="Ne plus afficher" @click="hide(i)"></button>
           </li>
         </ul>
-        <p v-if="!list.length" class="muted">Cochez des services dans « Mes abonnements » ou ajoutez-en un ci-dessus.</p>
-        <p class="muted small">{{ onCount }} rangée{{ onCount > 1 ? 's' : '' }} sur {{ MAX }} au plus. Les autres services restent dans Explorer.</p>
+        <p v-if="!list.length" class="muted small">Aucune rangée : activez un service ci-dessous.</p>
+
+        <h3>Autres services</h3>
+        <label class="search"><Search /><input v-model="query" type="search" placeholder="Rechercher un service…" /></label>
+        <ul class="list others">
+          <li v-for="p in others" :key="p.key" class="off">
+            <img v-if="p.logo && !brokenLogo.has(p.key)" :src="p.logo" alt="" class="logo" @error="brokenLogo = new Set([...brokenLogo, p.key])" />
+            <span v-else class="logo ph">{{ p.name[0] }}</span>
+            <span class="nm">{{ p.name }}<span v-if="mine.has(p.key)" class="muted tag"> · vos services</span></span>
+            <button class="toggle" role="switch" aria-checked="false" :disabled="full" :title="full ? `${MAX} rangées au plus` : 'Afficher'" @click="show(p)"></button>
+          </li>
+        </ul>
+        <p v-if="query && !others.length" class="muted small">Aucun service ne correspond.</p>
+        <p class="muted small">Les services non affichés restent disponibles dans Explorer.</p>
         <p v-if="error" class="error"><TriangleAlert /> {{ error }}</p>
 
         <footer>
@@ -161,16 +165,15 @@ const reset = () => save(null);
 header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 h2 { font-size: 17px; margin: 0; }
 .intro { font-size: 13px; margin: 6px 0 12px; }
-.search-wrap { position: relative; margin-bottom: 10px; }
-.search { display: flex; align-items: center; gap: 6px; background: var(--panel-2); border-radius: 8px; padding: 0 10px; color: var(--muted); }
+h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 8px; }
+h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.others { margin-top: 8px; }
+.others li { padding-left: 12px; }
+.search { display: flex; flex: none; align-items: center; gap: 6px; background: var(--panel-2); border-radius: 8px; padding: 0 10px; color: var(--muted); }
 .search input { background: none; border: 0; padding: 8px 0; flex: 1; outline: none; }
-.matches { list-style: none; margin: 4px 0 0; padding: 4px; background: var(--panel-2); border-radius: 8px; position: absolute; left: 0; right: 0; z-index: 3; box-shadow: 0 8px 24px #000a; }
-.matches button { width: 100%; display: flex; align-items: center; gap: 10px; background: none; padding: 7px 8px; text-align: left; }
-.matches button:hover { background: #2e3340; }
-.matches img { width: 26px; height: 26px; border-radius: 6px; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .list li { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border-radius: 10px; padding: 7px 10px 7px 4px; transition: opacity .15s; user-select: none; }
-.list li.off { opacity: .5; }
+.list li.off .logo, .list li.off .nm { opacity: .6; }
 .list li.drag { outline: 2px solid var(--accent); opacity: 1; }
 .grip { padding: 6px 2px; cursor: grab; touch-action: none; color: var(--muted); }
 .grip .lucide { margin: 0; }
@@ -181,7 +184,7 @@ h2 { font-size: 17px; margin: 0; }
 .toggle.on { background: var(--accent); }
 .toggle:disabled { opacity: .4; }
 .small { font-size: 12.5px; margin: 10px 0 0; }
-footer { display: flex; gap: 8px; margin-top: auto; padding-top: 16px; }
+footer { display: flex; gap: 8px; margin-top: auto; padding: 12px 0 2px; position: sticky; bottom: -20px; background: var(--panel); box-shadow: 0 -10px 16px var(--panel); }
 .grow { flex: 1; }
 .spinner.small { width: 22px; height: 22px; margin: 20px auto; }
 @media (max-width: 720px) {
