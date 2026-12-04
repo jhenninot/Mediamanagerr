@@ -31,6 +31,9 @@ const GENRES = {
 // Grands services proposés dans Explorer quand on n'y est pas abonné
 const BIG = ['netflix', 'amazon prime video', 'disney plus', 'canal+', 'apple tv', 'max', 'paramount plus', 'france tv', 'arte'];
 
+// Rangées « Populaire sur X » sur l'accueil (les autres services cochés vont dans Explorer)
+const MAX_HOME_PROVIDERS = 6;
+
 /** Toutes les rangées possibles pour un type, selon les abonnements de l'utilisateur */
 async function rowDefs(type, user) {
   const isMovie = type === 'movie';
@@ -52,7 +55,11 @@ async function rowDefs(type, user) {
   defs.set('fresh', isMovie
     ? { title: 'Au cinéma en ce moment', subtitle: 'à l\'affiche en France', path: '/movie/now_playing', params: { region: config.region } }
     : { title: 'Nouveautés en streaming', subtitle: 'lancées ces trois derniers mois', path: '/discover/tv', params: { ...STREAM, 'first_air_date.gte': daysAgo(90), sort_by: 'popularity.desc' } });
-  const subs = catalog.filter((p) => mine.has(p.key) && !p.free).slice(0, 4);
+  // Vos services cochés : abonnements payants d'abord, puis les gratuits que vous avez cochés vous-même
+  // (tant que rien n'est réglé, les gratuits sont cochés d'office : on ne les met pas en avant)
+  const checked = catalog.filter((p) => mine.has(p.key) && (!p.free || settings.configured));
+  const ordered = [...checked.filter((p) => !p.free), ...checked.filter((p) => p.free)];
+  const subs = ordered.slice(0, MAX_HOME_PROVIDERS);
   for (const p of subs) defs.set(`p-${p.key}`, prov(p));
   defs.set('best', { title: 'Les mieux notés', subtitle: 'de tous les temps', path: `/${type}/top_rated`, params: isMovie ? { region: config.region } : {} });
 
@@ -67,7 +74,8 @@ async function rowDefs(type, user) {
     add('upcoming', { title: 'Prochainement au cinéma', subtitle: 'sorties à venir en France', path: '/movie/upcoming', params: { region: config.region } });
     add('streamnew', { title: 'Nouveautés en streaming', subtitle: 'sorties récentes sur les plateformes', path: '/discover/movie', params: { ...STREAM, 'primary_release_date.gte': daysAgo(180), sort_by: 'popularity.desc' } });
   }
-  for (const p of catalog.filter((p) => BIG.includes(p.key) && !subs.includes(p)).slice(0, 5)) add(`p-${p.key}`, prov(p));
+  for (const p of ordered.slice(MAX_HOME_PROVIDERS)) add(`p-${p.key}`, prov(p));
+  for (const p of catalog.filter((p) => BIG.includes(p.key) && !checked.includes(p)).slice(0, 5)) add(`p-${p.key}`, prov(p));
   for (const [key, name, id] of GENRES[type]) add(`g-${key}`, { title: name, subtitle: `${label} populaires`, path: `/discover/${type}`, params: { with_genres: id, sort_by: 'popularity.desc', 'vote_count.gte': 100 } });
 
   const home = ['top', 'fresh', ...subs.map((p) => `p-${p.key}`), 'best'];

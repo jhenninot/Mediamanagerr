@@ -51,6 +51,13 @@ async function load() {
   }
 }
 onMounted(load);
+// Abonnements modifiés (la page reste en mémoire) : on recharge les rangées « Populaire sur… »
+watch(
+  () => [...props.mine].sort().join('|'),
+  (now, before) => {
+    if (home.value && now !== before) load();
+  },
+);
 
 const onMine = (i) => !!i.watch?.stream?.some((p) => props.mine.has(p.key));
 /** Garde le rang d'origine, puis applique « Masquer ce que j'ai déjà » et le filtre « Mes services » */
