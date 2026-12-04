@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api } from '../api.js';
 import { formatBytes, pad2 } from '../util.js';
 import { X, RefreshCw, TriangleAlert, ArrowUp, ArrowDown, ChevronUp, ChevronDown, Check, Download } from 'lucide-vue-next';
@@ -17,6 +18,7 @@ const props = defineProps({
   episodeLabel: { type: String, default: '' },
 });
 const emit = defineEmits(['close', 'grabbed']);
+useBackClose(() => emit('close'));
 
 const isTv = computed(() => props.type === 'tv');
 const target = computed(() => (isTv.value ? 'Sonarr' : 'Radarr'));

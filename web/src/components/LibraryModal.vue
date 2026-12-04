@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api, session } from '../api.js';
 import { formatBytes, relDate, shortDate, duration, pad2 } from '../util.js';
 import DetailModal from './DetailModal.vue';
@@ -18,6 +19,8 @@ const open = ref(new Set()); // saisons dépliées
 const busy = ref(new Set()); // actions en cours (clés)
 const toast = ref('');
 const confirmDelete = ref(false);
+useBackClose(() => emit('close'));
+useBackClose(() => (confirmDelete.value = false), () => confirmDelete.value);
 const deleteFiles = ref(false);
 const showFiche = ref(false);
 const interactive = ref(null); // { seasonNumber?, episodeId?, episodeLabel? }

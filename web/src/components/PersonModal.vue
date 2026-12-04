@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api, session, notify, streaming, loadStreaming, personView, isFollowing, toggleFollow, openDiscover } from '../api.js';
 import { availBadge } from '../util.js';
 import PosterTile from './PosterTile.vue';
@@ -51,6 +52,7 @@ function onKey(e) {
   if (e.key === 'Escape' && !detail.value && !adding.value) close();
 }
 const close = () => (personView.id = null);
+useBackClose(close);
 
 const mine = computed(() => new Set(streaming.selected));
 const current = computed(() => p.value?.depts.find((d) => d.key === dept.value) || p.value?.depts[0]);

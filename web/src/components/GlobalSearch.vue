@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api, session, streaming, loadStreaming, openPerson, openDiscover } from '../api.js';
 import FavButton from './FavButton.vue';
 import DetailModal from './DetailModal.vue';
@@ -10,6 +11,8 @@ import { Search, X, Star, Check, Plus, Tv, Clapperboard, User, SlidersHorizontal
 const q = ref('');
 const open = ref(false); // liste de résultats visible
 const mobileOpen = ref(false); // champ déplié sur téléphone
+// sur téléphone, le retour replie la recherche
+useBackClose(() => close(), () => mobileOpen.value);
 const loading = ref(false);
 const error = ref('');
 const results = ref([]);

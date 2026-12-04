@@ -1,11 +1,13 @@
 <script setup>
 import { ref, onMounted } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api, formatBytes } from '../api.js';
 import InteractiveSearch from './InteractiveSearch.vue';
 import { ListFilter, ExternalLink, CircleCheck } from 'lucide-vue-next';
 
 const props = defineProps({ type: String, item: Object, target: String });
 const emit = defineEmits(['close', 'added']);
+useBackClose(() => emit('close'));
 
 const opts = ref(null);
 const error = ref('');

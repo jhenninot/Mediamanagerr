@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api, session } from '../api.js';
 import PosterTile from './PosterTile.vue';
 import FavButton from './FavButton.vue';
@@ -21,6 +22,7 @@ const hideOwned = ref(readPref());
 const explored = ref(null); // rangée d'Explorer affichée
 const exploring = ref('');
 const full = ref(null); // liste « Tout voir » : { key, title, subtitle, rank, page, totalPages, items }
+useBackClose(() => closeAll(), () => full.value);
 const fullLoading = ref(false);
 const badThumb = reactive(new Set());
 

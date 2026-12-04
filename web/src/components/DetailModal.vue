@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api, session, openPerson } from '../api.js';
 import { streamingUrl, onStreamingClick } from '../util.js';
 import { notify } from '../api.js';
@@ -16,6 +17,7 @@ const props = defineProps({
   refreshKey: Number, // change après un ajout pour recharger l'état des services
 });
 const emit = defineEmits(['close', 'add', 'dismiss']);
+useBackClose(() => emit('close'));
 
 // Pile de navigation : on peut ouvrir un titre similaire puis revenir
 const stack = ref([{ tmdbId: props.tmdbId, because: props.because }]);

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
+import { useBackClose } from '../backClose.js';
 import { api, notify } from '../api.js';
 import LibraryModal from './LibraryModal.vue';
 import { formatBytes, duration, relDate } from '../util.js';
@@ -277,6 +278,7 @@ async function enqueue(now = false) {
 
 // ─── Conversion personnalisée ───
 const custom = ref(null); // { targets, opts }
+useBackClose(() => (custom.value = null), () => custom.value);
 function openCustom(targets) {
   if (!targets.length) return;
   const first = choices[targets[0].key]?.opts || presetOpts('hevc');
@@ -304,6 +306,7 @@ const OPTS_UI = [
 
 // ─── Aperçu ───
 const pv = ref(null); // { item, loading, error, result, split }
+useBackClose(() => (pv.value = null), () => pv.value);
 async function preview(it) {
   const opts = choices[it.key]?.opts;
   if (!opts) return notify("Choisissez d'abord une conversion");

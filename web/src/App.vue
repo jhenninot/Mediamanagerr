@@ -35,7 +35,7 @@ document.addEventListener('click', closeMenu);
 const select = (k) => {
   menuOpen.value = false;
   tab.value = k;
-  history.replaceState(null, '', `#${k}`);
+  history.replaceState(history.state, '', `#${k}`);
 };
 
 // favoris (cœurs, compteur du menu) chargés dès la connexion
