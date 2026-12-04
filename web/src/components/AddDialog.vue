@@ -49,7 +49,7 @@ async function submit() {
 
 <template>
   <div class="backdrop" @click.self="emit('close')">
-    <div class="dialog">
+    <div class="dialog" role="dialog" aria-modal="true">
       <template v-if="result">
         <h2>{{ result.already ? `« ${result.title} » est déjà dans ${target}` : `« ${result.title} » ajouté à ${target}` }}</h2>
         <p class="muted">Vous pouvez choisir vous-même une release avec la recherche interactive, ou ouvrir sa fiche dans {{ target }}.</p>

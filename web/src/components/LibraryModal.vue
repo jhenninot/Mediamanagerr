@@ -293,7 +293,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
 
         <!-- Confirmation de suppression -->
         <div v-if="confirmDelete" class="confirm" @click.self="confirmDelete = false">
-          <div class="cbox">
+          <div class="cbox" role="dialog" aria-modal="true">
             <h2>Supprimer « {{ d.title }} » de {{ target }} ?</h2>
             <label class="check"><input v-model="deleteFiles" type="checkbox" /> Supprimer aussi les fichiers du disque ({{ formatBytes(d.sizeOnDisk) }})</label>
             <p v-if="deleteFiles" class="error small">Les fichiers seront définitivement effacés.</p>

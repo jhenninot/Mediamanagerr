@@ -188,6 +188,15 @@ function onKey(e) {
     return;
   }
 
+  // OK sur une liste déroulante : on ouvre son choix (sur la TV, la WebView le fait déjà)
+  if (e.key === 'Enter' && active?.tagName === 'SELECT' && typeof active.showPicker === 'function') {
+    e.preventDefault();
+    try {
+      active.showPicker();
+    } catch {}
+    return;
+  }
+
   const dir = DIRS[e.key];
   if (!dir) return;
   // dans un champ texte, gauche / droite déplacent le curseur sauf aux extrémités
@@ -238,6 +247,11 @@ function inView(el) {
 function autofocusDialog() {
   if (!tv.on) return;
   const root = scope();
+  // une pop-up vient de se fermer : on revient sur l'élément d'où on l'avait ouverte
+  if (!document.activeElement || document.activeElement === document.body) {
+    const back = history.findLast?.((el) => el.isConnected && root.contains(el) && visible(el) && !el.closest('.tv-rail'));
+    if (back && (root === document.body || settled.has(root))) return focusEl(back);
+  }
   if (root === document.body) return;
   if (settled.has(root)) return;
   const active = document.activeElement;
