@@ -132,7 +132,7 @@ function pick(from, list, dir) {
     }
     main = Math.max(main, 0);
     // les éléments alignés (qui se chevauchent sur l'autre axe) passent devant
-    const score = main + cross * (overlap > 0 ? 0.3 : 2.5) + (overlap > 0 ? 0 : 200);
+    const score = main + cross * (overlap > 0 ? 0.3 : 1) + (overlap > 0 ? 0 : 60);
     if (score < bestScore) {
       bestScore = score;
       best = el;

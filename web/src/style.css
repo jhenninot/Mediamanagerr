@@ -86,3 +86,6 @@ html.tv .backdrop > .box { max-width: none; min-height: 100vh; border-radius: 0;
 html.tv .strip { padding-top: 16px; padding-bottom: 16px; padding-left: 12px; padding-right: 12px; margin-left: -12px; margin-right: -12px; scroll-padding: 0 24px; }
 html.tv .tile .cap { transition: transform .15s; }
 html.tv .tile:focus-within .cap { transform: translateY(12px); }
+/* autres listes défilantes (distribution, titres similaires, favoris…) : le cadre de sélection ne doit pas être rogné */
+html.tv .cast, html.tv .similar, html.tv .pscroll, html.tv .chips { padding: 8px; margin-left: -8px; margin-right: -8px; scrollbar-width: none; scroll-padding: 0 16px; }
+html.tv .cast::-webkit-scrollbar, html.tv .similar::-webkit-scrollbar, html.tv .pscroll::-webkit-scrollbar { display: none; }
