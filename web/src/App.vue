@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites, personView, ficheView, openFiche, optimizePreset } from './api.js';
+import { api, session, resetStreaming, notice, notify, favorites, loadFavorites, resetFavorites, personView, ficheView, openFiche, optimizePreset } from './api.js';
 import Alerts from './components/Alerts.vue';
 import LibraryModal from './components/LibraryModal.vue';
 import PersonModal from './components/PersonModal.vue';
@@ -19,13 +19,42 @@ import Calendar from './components/Calendar.vue';
 import Activity from './components/Activity.vue';
 import Settings from './components/Settings.vue';
 import { tv, setTv, nextZoom } from './tv.js';
-import { Search, Monitor, Server, ZoomIn, RotateCw, Users, KeyRound } from 'lucide-vue-next';
+import { Search, Monitor, Server, ZoomIn, RotateCw, Users, KeyRound, Download } from 'lucide-vue-next';
 // page /tv ouverte sur le téléphone depuis le QR code de la TV
 const pairPage = location.pathname.replace(/\/+$/, '') === '/tv';
 const pinOpen = ref(false);
 const reload = () => location.reload();
 // pont fourni par l'appli Android TV
 const bridge = window.MediamanagerrTV || null;
+
+// ─── Mise à jour de l'appli Android TV depuis le rail ───
+const appVersion = (() => {
+  try {
+    return Number(String(bridge?.version?.() || '').split('.').pop()) || 0;
+  } catch {
+    return 0;
+  }
+})();
+const latestApp = ref(null);
+const updateReady = computed(() => !!(latestApp.value?.versionCode && appVersion && latestApp.value.versionCode > appVersion));
+async function checkApp() {
+  if (!bridge) return;
+  try {
+    latestApp.value = await (await fetch('/api/tv-app')).json();
+  } catch {}
+}
+checkApp();
+async function updateApp() {
+  if (!updateReady.value) {
+    await checkApp();
+    if (!updateReady.value) return notify(`L'appli est à jour (version ${bridge.version()})`);
+  }
+  // anciennes versions de l'appli, sans installation intégrée : on repasse une dernière fois par Downloader
+  if (typeof bridge.installUpdate !== 'function') {
+    return notify(`Version ${latestApp.value.versionName} disponible : installez-la une dernière fois avec Downloader (${location.origin}/tv.apk). Les suivantes s'installeront d'ici.`, 12000);
+  }
+  bridge.installUpdate(latestApp.value.url);
+}
 
 const tabs = computed(() => [
   { key: 'tv', label: 'Séries', icon: Tv, title: 'Suggestions de séries' },
@@ -162,6 +191,7 @@ async function logout() {
       <button @click="nextZoom"><ZoomIn /><span class="lbl">Taille d'affichage : {{ tv.zoom }} %</span></button>
       <button v-if="!tv.app" @click="toggleTv"><Monitor /><span class="lbl">Quitter le mode TV</span></button>
       <button v-else-if="bridge" @click="bridge.changeServer()"><Server /><span class="lbl">Changer de serveur</span></button>
+      <button v-if="bridge" @click="updateApp"><Download /><span class="lbl">{{ updateReady ? `Mettre à jour l'appli (${latestApp.versionName})` : "Mettre à jour l'appli" }}</span><span v-if="updateReady" class="alert-dot"></span></button>
       <button @click="pinOpen = true"><KeyRound /><span class="lbl">Code PIN du profil</span></button>
       <button @click="logout"><Users /><span class="lbl">Changer de profil ({{ session.user.name }})</span></button>
     </aside>

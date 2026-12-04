@@ -76,7 +76,7 @@ Chaque personne connectée une fois sur la TV y est retenue : au lancement, on c
 
 Le QR code ouvre l'adresse avec laquelle la TV joint le serveur (le téléphone doit alors être sur le même réseau). Pour une autre adresse (par exemple celle de Nginx Proxy Manager), renseignez **Réglages → Général → URL publique de Mediamanagerr** (ou `PUBLIC_URL`).
 
-L'APK est reconstruit automatiquement par GitHub Actions à chaque modification du dossier `android/` et publié dans la release [`tv-latest`](https://github.com/jhenninot/Mediamanagerr/releases/tag/tv-latest). Pour le mettre à jour, refaites l'étape 3 : il s'installe par-dessus l'ancien et garde l'adresse et la connexion. Les nouveautés de l'interface, elles, arrivent sans réinstaller (l'appli affiche votre serveur).
+L'APK est reconstruit automatiquement par GitHub Actions à chaque modification du dossier `android/` et publié dans la release [`tv-latest`](https://github.com/jhenninot/Mediamanagerr/releases/tag/tv-latest). Pour le mettre à jour : rail de gauche → **Mettre à jour l'appli** (une pastille signale une nouvelle version). La première fois, Android demande d'autoriser Mediamanagerr à installer des applis. La nouvelle version s'installe par-dessus l'ancienne et garde l'adresse et les profils. Les nouveautés de l'interface, elles, arrivent sans réinstaller (l'appli affiche votre serveur).
 
 Pour changer de serveur : rail de gauche → **Changer de serveur**. Pour essayer le mode TV sur ordinateur : menu utilisateur → **Mode TV (télécommande)**, puis les flèches du clavier.
 

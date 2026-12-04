@@ -45,6 +45,19 @@ app.use((_req, res, next) => {
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 // Appli Android TV : adresse courte à taper dans « Downloader » sur la TV (http://<serveur>:8085/tv.apk)
 app.get('/tv.apk', (_req, res) => res.redirect(302, 'https://github.com/jhenninot/Mediamanagerr/releases/download/tv-latest/mediamanagerr-tv.apk'));
+// Dernière version de l'appli Android TV (bouton « Mettre à jour l'appli » du rail)
+const TV_RELEASE = 'https://github.com/jhenninot/Mediamanagerr/releases/download/tv-latest';
+let tvVersion = { at: 0, data: null };
+app.get('/api/tv-app', async (_req, res) => {
+  if (Date.now() - tvVersion.at > 30 * 60 * 1000) {
+    try {
+      const r = await fetch(`${TV_RELEASE}/version.json`, { signal: AbortSignal.timeout(8000) });
+      if (r.ok) tvVersion = { at: Date.now(), data: await r.json() };
+    } catch {}
+  }
+  const v = tvVersion.data || {};
+  res.json({ versionCode: Number(v.versionCode) || null, versionName: v.versionName || null, url: `${TV_RELEASE}/mediamanagerr-tv.apk` });
+});
 app.use('/api', csrfGuard);
 app.use('/api/auth/tv', tvRoutes);
 app.use('/api/auth', authRoutes);

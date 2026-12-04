@@ -269,6 +269,12 @@ public class MainActivity extends Activity {
         public String version() {
             return version;
         }
+
+        /** Bouton « Mettre à jour l'appli » du rail : télécharge et installe le dernier APK */
+        @JavascriptInterface
+        public void installUpdate(String apkUrl) {
+            runOnUiThread(() -> Updater.install(MainActivity.this, apkUrl));
+        }
     }
 
     // ─── Touche Retour de la télécommande : ferme la fiche / pop-up ouverte, sinon quitte ───
