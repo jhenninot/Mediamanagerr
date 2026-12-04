@@ -13,6 +13,10 @@ import Library from './components/Library.vue';
 import Calendar from './components/Calendar.vue';
 import Activity from './components/Activity.vue';
 import Settings from './components/Settings.vue';
+import { tv, setTv } from './tv.js';
+import { Search, Monitor, Server } from 'lucide-vue-next';
+// pont fourni par l'appli Android TV
+const bridge = window.MediamanagerrTV || null;
 
 const tabs = computed(() => [
   { key: 'tv', label: 'Séries', icon: Tv, title: 'Suggestions de séries' },
@@ -25,7 +29,22 @@ const tabs = computed(() => [
 // ancien onglet « Téléchargements » → Activité
 const tab = ref(location.hash.slice(1).replace('downloads', 'activity') || 'tv');
 // pages hors barre d'onglets (menu utilisateur)
-const extraPages = ['streaming', 'favorites', 'discover'];
+const extraPages = ['streaming', 'favorites', 'discover', 'search'];
+
+// Mode TV : rail d'icônes à gauche (il s'élargit quand la télécommande y entre)
+const railTop = computed(() => [
+  { key: 'search', label: 'Rechercher', icon: Search },
+  ...tabs.value.filter((t) => t.key !== 'settings'),
+  { key: 'favorites', label: 'Mes favoris', icon: Heart },
+]);
+const railBottom = computed(() => [
+  { key: 'streaming', label: 'Mes abonnements', icon: MonitorPlay },
+  ...(session.user?.isAdmin ? [{ key: 'settings', label: 'Réglages', icon: SettingsIcon }] : []),
+]);
+function toggleTv() {
+  menuOpen.value = false;
+  setTv(!tv.on);
+}
 const current = computed(() => (tabs.value.some((t) => t.key === tab.value) || extraPages.includes(tab.value) ? tab.value : 'tv'));
 const menuOpen = ref(false);
 function closeMenu(e) {
@@ -85,7 +104,16 @@ async function logout() {
   <div v-if="!session.checked" class="spinner"></div>
   <Login v-else-if="!session.user" />
   <template v-else>
-    <header class="top">
+    <aside v-if="tv.on" class="tv-rail" aria-label="Navigation">
+      <img class="rail-logo" src="/icons/icon.svg" alt="" />
+      <button v-for="t in railTop" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span><span v-if="t.key === 'favorites' && favorites.alerts" class="alert-dot"></span></button>
+      <span class="grow"></span>
+      <button v-for="t in railBottom" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span></button>
+      <button v-if="!tv.app" @click="toggleTv"><Monitor /><span class="lbl">Quitter le mode TV</span></button>
+      <button v-else-if="bridge" @click="bridge.changeServer()"><Server /><span class="lbl">Changer de serveur</span></button>
+      <button @click="logout"><LogOut /><span class="lbl">Déconnexion ({{ session.user.name }})</span></button>
+    </aside>
+    <header v-if="!tv.on" class="top">
       <div class="container bar">
         <div class="brand"><img class="brand-logo" src="/icons/icon.svg" alt="" />Mediamanagerr</div>
         <nav>
@@ -100,13 +128,15 @@ async function logout() {
             <button role="menuitem" :class="{ active: current === 'favorites' }" @click="select('favorites')"><Heart />Mes favoris<span v-if="favorites.count" class="count" :class="{ hot: favorites.alerts }">{{ favorites.alerts ? `${favorites.alerts} nouveau${favorites.alerts > 1 ? 'x' : ''}` : favorites.count }}</span></button>
             <button role="menuitem" :class="{ active: current === 'discover' }" @click="select('discover')"><SlidersHorizontal />Recherche avancée</button>
             <button role="menuitem" :class="{ active: current === 'streaming' }" @click="select('streaming')"><MonitorPlay />Mes abonnements</button>
+            <button role="menuitem" @click="toggleTv"><Monitor />Mode TV (télécommande)</button>
             <button v-if="installPrompt" role="menuitem" @click="install(); menuOpen = false"><Smartphone />Installer l'appli</button>
             <button role="menuitem" @click="logout"><LogOut />Déconnexion</button>
           </div>
         </div>
       </div>
     </header>
-    <main class="container">
+    <main class="container" :class="{ 'tv-main': tv.on }">
+      <div v-if="current === 'search'" class="tv-search"><h1>Rechercher</h1><GlobalSearch big /></div>
       <KeepAlive>
         <Suggestions v-if="current === 'tv' || current === 'movie'" :key="`${session.user.id}-${current}`" :type="current" />
       </KeepAlive>
@@ -121,7 +151,7 @@ async function logout() {
     <PersonModal v-if="personView.id" />
     <Transition name="fade"><div v-if="notice.text" class="toast notice">{{ notice.text }}<button v-if="notice.action" class="toast-act" @click="notice.action.fn(); notice.text = ''">{{ notice.action.label }}</button></div></Transition>
     <!-- Barre d'onglets sur téléphone -->
-    <nav class="tabbar">
+    <nav v-if="!tv.on" class="tabbar">
       <button v-for="t in tabs" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)">
         <component :is="t.icon" class="ti" />{{ t.short || t.label }}
       </button>
@@ -153,6 +183,22 @@ nav button.active { background: var(--panel-2); color: var(--text); }
 .alert-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5c8a; margin-left: 6px; }
 @media (max-width: 720px) { .notice { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 .fade-enter-active, .fade-leave-active { transition: opacity .3s; }
+
+/* ─── Mode TV ─── */
+.tv-rail { position: fixed; left: 0; top: 0; bottom: 0; z-index: 25; width: 72px; display: flex; flex-direction: column; gap: 4px; padding: 18px 12px 14px; background: #0c0e12; border-right: 1px solid #1e222b; transition: width .18s; overflow: hidden; }
+.tv-rail:focus-within { width: 250px; box-shadow: 20px 0 60px #000c; }
+.rail-logo { width: 34px; height: 34px; border-radius: 9px; margin: 0 0 14px 7px; }
+.tv-rail button { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; height: 44px; padding: 0 13px; background: transparent; color: var(--muted); border-radius: 12px; white-space: nowrap; flex: none; }
+.tv-rail button .lucide { width: 22px; height: 22px; margin: 0; }
+.tv-rail button.active { color: var(--accent); background: #1e2129; }
+.tv-rail .lbl { opacity: 0; transition: opacity .15s; font-size: 15px; }
+.tv-rail:focus-within .lbl { opacity: 1; }
+.tv-rail button:focus { outline: none; background: var(--text); color: #111; }
+.tv-rail .alert-dot { position: absolute; left: 34px; top: 9px; margin: 0; }
+.tv-rail .grow { flex: 1; }
+.tv-main { margin-left: 72px; max-width: none; padding: 0 24px 40px; }
+.tv-search { padding-top: 28px; max-width: 900px; }
+.tv-search h1 { font-size: 26px; margin: 0 0 14px; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 @media (max-width: 720px) {
   .bar nav { display: none; }

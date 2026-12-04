@@ -5,6 +5,8 @@ import SuggestionCard from './SuggestionCard.vue';
 import AddDialog from './AddDialog.vue';
 import DetailModal from './DetailModal.vue';
 import Popular from './Popular.vue';
+import TvSuggestions from './TvSuggestions.vue';
+import { tv } from '../tv.js';
 import { RefreshCw, TriangleAlert, MonitorPlay, Sparkles, Flame } from 'lucide-vue-next';
 
 const props = defineProps({ type: { type: String, required: true } });
@@ -94,6 +96,9 @@ const items = computed(() => {
   return [...list].sort((a, b) => by(b) - by(a));
 });
 
+// mode TV : toutes les suggestions, par pertinence (les rangées font le tri)
+const tvItems = computed(() => [...(data.value?.items || [])].sort((a, b) => b.score - a.score));
+
 function remove(item) {
   data.value.items = data.value.items.filter((i) => i.tmdbId !== item.tmdbId);
 }
@@ -133,6 +138,17 @@ const since = computed(() =>
 
 <template>
   <section>
+    <template v-if="tv.on && !popular">
+      <div v-if="loading && !data" class="spinner"></div>
+      <p v-else-if="error" class="error"><TriangleAlert /> {{ error }} — un administrateur peut vérifier l'onglet Réglages.</p>
+      <TvSuggestions v-else :items="tvItems" :type="type" :mine="mine" :loading="loading" @open="(i) => (detail = { tmdbId: i.tmdbId, because: i.because })" @add="(i) => (adding = i)">
+        <div class="seg mode tvmode">
+          <button class="active" @click="setMode('foryou')"><Sparkles />Pour vous</button>
+          <button @click="setMode('popular')"><Flame />Populaires</button>
+        </div>
+      </TvSuggestions>
+    </template>
+    <template v-else>
     <div class="modebar">
       <div class="seg mode">
         <button :class="{ active: !popular }" @click="setMode('foryou')"><Sparkles />Pour vous</button>
@@ -206,6 +222,7 @@ const since = computed(() =>
     </template>
 
     <Popular v-else ref="popularRef" :type="type" :target="target" :mine="mine" :filter="streaming.filter" @open="(i) => (detail = { tmdbId: i.tmdbId, because: [] })" @add="(i) => (adding = i)" />
+    </template>
 
     <DetailModal
       v-if="detail"
@@ -225,6 +242,7 @@ const since = computed(() =>
 
 <style scoped>
 .modebar { margin: 18px 0 0; }
+.tvmode { position: absolute; top: 18px; right: 0; z-index: 2; }
 .mode button { display: inline-flex; align-items: center; font-weight: 600; padding: 6px 14px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 8px; }
 h1 { font-size: 22px; margin: 0; }

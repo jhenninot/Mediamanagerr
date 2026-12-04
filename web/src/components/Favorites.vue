@@ -129,15 +129,15 @@ function dismiss(item) {
       <h2><Users />Personnes suivies <span class="muted">{{ nbPeople }}</span></h2>
       <div class="pscroll">
         <div v-for="p in ppl" :key="p.id" class="pcard" :class="{ gone: !p.on }">
-          <div class="ptop" @click="openPerson(p.id)">
+          <div class="ptop" tabindex="0" @click="openPerson(p.id)">
             <img v-if="p.photo" :src="p.photo" alt="" class="pph" loading="lazy" />
             <div v-else class="pph"><UserRound /></div>
             <div class="pmeta"><b>{{ p.name }}</b><span class="muted">{{ p.dept }}</span></div>
           </div>
           <ul class="pworks">
-            <li v-for="w in p.news.slice(0, 2)" :key="'n' + w.type + w.tmdbId" @click="detail = { type: w.type, tmdbId: w.tmdbId }"><span class="pill new"><Sparkles />Nouveau</span>{{ w.title }}<span v-if="w.date" class="muted"> · {{ year(w.date) }}</span></li>
+            <li v-for="w in p.news.slice(0, 2)" :key="'n' + w.type + w.tmdbId" tabindex="0" @click="detail = { type: w.type, tmdbId: w.tmdbId }"><span class="pill new"><Sparkles />Nouveau</span>{{ w.title }}<span v-if="w.date" class="muted"> · {{ year(w.date) }}</span></li>
             <template v-for="w in p.upcoming.slice(0, 2)" :key="'u' + w.type + w.tmdbId">
-              <li v-if="!p.news.some((n) => n.tmdbId === w.tmdbId)" @click="detail = { type: w.type, tmdbId: w.tmdbId }"><span class="pill soon"><CalendarClock />{{ frDate(w.date) }} {{ year(w.date) }}</span>{{ w.title }}</li>
+              <li v-if="!p.news.some((n) => n.tmdbId === w.tmdbId)" tabindex="0" @click="detail = { type: w.type, tmdbId: w.tmdbId }"><span class="pill soon"><CalendarClock />{{ frDate(w.date) }} {{ year(w.date) }}</span>{{ w.title }}</li>
             </template>
             <li v-if="!p.news.length && !p.upcoming.length" class="muted nothing">Rien d'annoncé pour l'instant</li>
           </ul>
@@ -187,7 +187,7 @@ function dismiss(item) {
         <img v-if="i.poster && !badThumb.has(i.tmdbId)" :src="i.poster" alt="" class="thumb" loading="lazy" @error="badThumb = new Set([...badThumb, i.tmdbId])" @click="detail = { type: i.type, tmdbId: i.tmdbId }" />
         <div v-else class="thumb" @click="detail = { type: i.type, tmdbId: i.tmdbId }"></div>
         <div class="meta">
-          <div class="t" @click="detail = { type: i.type, tmdbId: i.tmdbId }"><b>{{ i.title }}</b> <span class="muted">{{ i.type === 'tv' ? 'Série' : 'Film' }}<template v-if="i.year"> · {{ i.year }}</template><template v-if="i.genres?.length"> · {{ i.genres.slice(0, 2).join(', ') }}</template><template v-if="i.rating"> · <Star class="fill star" /> {{ i.rating }}</template></span></div>
+          <div class="t" tabindex="0" @click="detail = { type: i.type, tmdbId: i.tmdbId }"><b>{{ i.title }}</b> <span class="muted">{{ i.type === 'tv' ? 'Série' : 'Film' }}<template v-if="i.year"> · {{ i.year }}</template><template v-if="i.genres?.length"> · {{ i.genres.slice(0, 2).join(', ') }}</template><template v-if="i.rating"> · <Star class="fill star" /> {{ i.rating }}</template></span></div>
           <div class="sub muted">Ajouté le {{ frDate(i.addedAt) }}</div>
           <div class="pills">
             <span v-for="n in i.news" :key="n.key" class="pill new"><Sparkles />Nouveau sur {{ n.name }} depuis le {{ frDate(n.since) }}</span>

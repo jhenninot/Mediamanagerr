@@ -143,8 +143,8 @@ function onDeleted() {
         <span>épisodes sur {{ current.stats.episodesWanted.toLocaleString('fr-FR') }} ({{ current.stats.episodesWanted ? Math.round((100 * current.stats.episodes) / current.stats.episodesWanted) : 100 }} %)</span>
       </div>
       <div v-else class="stat"><b>{{ current.stats.available }}</b><span>disponibles</span></div>
-      <div class="stat clickable" @click="filter = 'miss'"><b class="red">{{ current.stats.missing }}</b><span>{{ isTv ? 'épisodes manquants' : 'films manquants' }}</span></div>
-      <div class="stat clickable" @click="filter = 'dl'"><b class="blue">{{ current.stats.downloading }}</b><span>en téléchargement</span></div>
+      <div class="stat clickable" tabindex="0" @click="filter = 'miss'"><b class="red">{{ current.stats.missing }}</b><span>{{ isTv ? 'épisodes manquants' : 'films manquants' }}</span></div>
+      <div class="stat clickable" tabindex="0" @click="filter = 'dl'"><b class="blue">{{ current.stats.downloading }}</b><span>en téléchargement</span></div>
       <div class="stat"><b>{{ formatBytes(current.stats.size) }}</b><span>utilisés<template v-if="current.stats.free != null"> · {{ formatBytes(current.stats.free) }} libres</template></span></div>
     </div>
 
@@ -172,7 +172,7 @@ function onDeleted() {
     <p v-else-if="current && !items.length" class="muted">Aucun titre avec ces filtres.</p>
 
     <div v-if="layout === 'grid'" class="grid" :class="{ dim: loading }">
-      <article v-for="i in items" :key="i.id" class="card" @click="openId = i.id">
+      <article v-for="i in items" :key="i.id" class="card" tabindex="0" @click="openId = i.id">
         <div class="poster">
           <img :src="i.poster" :alt="i.title" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
           <span class="state badge" :class="i.badge.kind">{{ badgeText(i.badge) }}</span>
@@ -192,7 +192,7 @@ function onDeleted() {
     </div>
 
     <div v-else class="rows" :class="{ dim: loading }">
-      <div v-for="i in items" :key="i.id" class="row" @click="openId = i.id">
+      <div v-for="i in items" :key="i.id" class="row" tabindex="0" @click="openId = i.id">
         <img :src="i.poster" alt="" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
         <div class="rt">
           <b>{{ i.title }}</b> <span class="muted">{{ i.year }}</span>

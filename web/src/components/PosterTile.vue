@@ -22,7 +22,7 @@ const brokenLogo = ref(false);
   <article class="tile" :class="{ ranked: rank }">
     <span v-if="rank" class="rank" aria-hidden="true">{{ rank }}</span>
     <div class="pic">
-      <div class="poster" :title="item.title" @click="$emit('open')">
+      <div class="poster" tabindex="0" :title="item.title" @click="$emit('open')">
         <img v-if="item.poster && !broken" :src="src" alt="" loading="lazy" @error="onError" />
         <div v-else class="noposter">{{ item.title }}</div>
         <span v-if="badge" class="badge" :class="badge.kind" :title="badge.label">

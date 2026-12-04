@@ -272,7 +272,7 @@ defineExpose({ reload: load, markOwned });
             <span class="num">{{ rank || n + 1 }}</span>
             <img v-if="item.poster && !badThumb.has(item.tmdbId)" :src="item.poster" alt="" loading="lazy" class="thumb" @click="emit('open', item)" @error="badThumb.add(item.tmdbId)" />
             <div class="thumb" v-else></div>
-            <div class="meta" @click="emit('open', item)">
+            <div class="meta" tabindex="0" @click="emit('open', item)">
               <b class="ttl">{{ item.title }}</b>
               <span class="muted small">
                 {{ year(item) }}<template v-if="soon(item)"> · sortie le {{ frDate(item.date) }}</template><template v-if="item.genres?.length"> · {{ item.genres.slice(0, 2).join(', ') }}</template>

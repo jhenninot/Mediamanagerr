@@ -1,0 +1,47 @@
+# Construit l'appli Android TV (APK) et la publie dans la release « tv-latest »
+# Lien fixe : https://github.com/jhenninot/Mediamanagerr/releases/download/tv-latest/mediamanagerr-tv.apk
+name: Appli Android TV
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-tv.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Construire l'APK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: Publier dans la release tv-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk mediamanagerr-tv.apk
+          gh release view tv-latest >/dev/null 2>&1 || gh release create tv-latest --title "Appli Android TV" --notes "Appli Mediamanagerr pour Android TV / Google TV, reconstruite à chaque modification. Sur la TV, dans Downloader : http://<votre-serveur>:8085/tv.apk"
+          gh release upload tv-latest mediamanagerr-tv.apk --clobber
+          gh release edit tv-latest --notes "Appli Mediamanagerr pour Android TV / Google TV (version 1.${{ github.run_number }}, $(date -u +%d/%m/%Y)). Sur la TV, dans Downloader : http://<votre-serveur>:8085/tv.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mediamanagerr-tv
+          path: mediamanagerr-tv.apk

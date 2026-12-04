@@ -65,3 +65,20 @@ button .lucide.after, a .lucide.after { margin: 0 0 0 0.35em; }
 .brand-logo { width: 1.4em; height: 1.4em; border-radius: 0.3em; vertical-align: -0.35em; margin-right: 0.4em; }
 .lucide.fill { fill: currentColor; }
 .toast .lucide { margin-right: 0.4em; }
+
+/* ─── Mode TV (Android TV / Google TV) : focus visible de loin, pop-ups en plein écran ─── */
+html.tv { scroll-behavior: smooth; }
+html.tv body { overflow-x: hidden; }
+html.tv :focus { outline: 3px solid #fff; outline-offset: 3px; border-radius: 8px; }
+html.tv :focus:not(:focus-visible) { outline: 3px solid #fff; }
+html.tv button:focus, html.tv a:focus { filter: brightness(1.25); }
+html.tv input:focus, html.tv select:focus { border-color: var(--accent); }
+html.tv [tabindex], html.tv button, html.tv a { scroll-margin: 90px 48px; }
+html.tv .poster { transition: transform .15s, box-shadow .15s; }
+html.tv .poster:focus { outline: 4px solid #fff; outline-offset: 3px; transform: scale(1.07); box-shadow: 0 12px 34px #000c, 0 0 0 9px #e5a00d55; z-index: 5; filter: none; }
+/* boutons au survol des affiches : inutiles à la télécommande (tout est dans la fiche) */
+html.tv .tile .heart, html.tv .tile .add, html.tv .popular .arrow { display: none; }
+/* pop-ups en plein écran */
+html.tv .backdrop, html.tv .pbackdrop { padding: 0; }
+html.tv .backdrop > .modal, html.tv .pbackdrop > .pmodal { max-width: none; min-height: 100vh; border-radius: 0; box-shadow: none; }
+html.tv .backdrop > .box { max-width: none; min-height: 100vh; border-radius: 0; }

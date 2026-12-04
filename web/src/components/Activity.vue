@@ -110,7 +110,7 @@ const isBusy = (k) => busy.value.has(k);
       <p v-if="!data.queue.length && !data.otherTorrents.length" class="muted">Rien en cours de téléchargement.</p>
       <div v-for="q in data.queue" :key="`${q.type}-${q.id}`" class="q">
         <div class="qh">
-          <b class="link" @click="openItem = { type: q.type, id: q.type === 'movie' ? q.movieId : q.seriesId }">{{ q.title }}</b>
+          <b class="link" tabindex="0" @click="openItem = { type: q.type, id: q.type === 'movie' ? q.movieId : q.seriesId }">{{ q.title }}</b>
           <span class="state" :class="problem(q) ? 'miss' : q.progress >= 1 ? 'ok' : 'dl'">
             {{ stateLabel(q) || `${Math.round(q.progress * 100)} %` }}<template v-if="!stateLabel(q) && q.timeleft"> · {{ duration(q.timeleft) }}</template>
           </span>
@@ -140,7 +140,7 @@ const isBusy = (k) => busy.value.has(k);
     <!-- Historique -->
     <template v-if="data && tab === 'history'">
       <p v-if="!data.recent.length" class="muted">Aucun événement récent.</p>
-      <div v-for="(h, i) in data.recent" :key="i" class="it" @click="openItem = { type: h.type, id: h.libraryId }">
+      <div v-for="(h, i) in data.recent" :key="i" class="it" tabindex="0" @click="openItem = { type: h.type, id: h.libraryId }">
         <component :is="historyIcon(h.kind)" class="hicon" />
         <div class="t">
           <b>{{ h.title }}</b> <span class="muted">· {{ h.label }}</span>
@@ -161,7 +161,7 @@ const isBusy = (k) => busy.value.has(k);
             <h3>{{ t === 'tv' ? `Épisodes (${missing.totals.tv})` : `Films (${missing.totals.movie})` }}</h3>
             <button v-if="canManage" class="primary" :disabled="isBusy(`miss-${t}`)" @click="searchMissing(t)"><Search />Tout rechercher</button>
           </div>
-          <div v-for="m in missing[t]" :key="m.episodeId || m.libraryId" class="it" @click="openItem = { type: t, id: m.libraryId }">
+          <div v-for="m in missing[t]" :key="m.episodeId || m.libraryId" class="it" tabindex="0" @click="openItem = { type: t, id: m.libraryId }">
             <div class="t">
               <b>{{ m.title }}</b> <span class="muted">· {{ m.subtitle }}</span>
               <small v-if="m.date" class="muted">diffusé {{ relDate(m.date) }}</small>

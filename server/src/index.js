@@ -37,6 +37,8 @@ app.use((_req, res, next) => {
 });
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
+// Appli Android TV : adresse courte à taper dans « Downloader » sur la TV (http://<serveur>:8085/tv.apk)
+app.get('/tv.apk', (_req, res) => res.redirect(302, 'https://github.com/jhenninot/Mediamanagerr/releases/download/tv-latest/mediamanagerr-tv.apk'));
 app.use('/api', csrfGuard);
 app.use('/api/auth', authRoutes);
 app.use('/api', api);

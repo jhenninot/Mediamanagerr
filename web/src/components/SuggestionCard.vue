@@ -31,7 +31,7 @@ const brokenLogo = ref(new Set());
 
 <template>
   <article class="card">
-    <div class="poster" title="Voir la fiche" @click="$emit('open')">
+    <div class="poster" tabindex="0" title="Voir la fiche" @click="$emit('open')">
       <img v-if="item.poster && !broken" :src="item.poster" :alt="item.title" loading="lazy" @error="broken = true" />
       <div v-else class="noposter">{{ item.title }}</div>
       <span v-if="badge" class="avail" :class="badge.kind" :title="badge.label">

@@ -503,7 +503,7 @@ const tags = (it) => {
             <div class="c-title">
               <img :src="it.poster" alt="" loading="lazy" class="link ep-poster" :title="`Voir ${it.label} dans la fiche de ${it.title}`" @click="openFiche(it, true)" @error="(e) => (e.target.style.visibility = 'hidden')" />
               <div class="tt">
-                <b class="link" :title="`Voir ${it.label} dans la fiche de ${it.title}`" @click="openFiche(it, true)">{{ it.label }}</b>
+                <b class="link" tabindex="0" :title="`Voir ${it.label} dans la fiche de ${it.title}`" @click="openFiche(it, true)">{{ it.label }}</b>
                 <span class="muted small">{{ it.episodeTitle }}<template v-if="fileState(it) === 'done'"> · <span class="okc">déjà optimisé</span></template><template v-else-if="fileState(it) === 'queued'"> · <span class="acc">en file</span></template></span>
               </div>
             </div>

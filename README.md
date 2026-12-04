@@ -17,6 +17,7 @@ Application web auto-hébergée qui se connecte à **Jellyfin**, **Radarr**, **S
 - **Recherche interactive** : choisissez vous-même la release parmi les résultats des indexeurs (qualité, taille, langues, seeders, rejets), depuis la bibliothèque (film, saison, épisode) ou juste après un ajout.
 - **Mes abonnements** : chacun coche ses services de streaming (logos TMDB, offres en France). Dans les suggestions, un filtre « Pas sur mes services / Sur mes services » et un badge sur chaque affiche (« Sur Netflix », « À télécharger », « En location »…), avec un bouton « Regarder » quand le titre est déjà dans vos abonnements.
 - Interface en français, responsive, **installable sur téléphone (PWA)**.
+- **Android TV / Google TV** : mode TV pilotable à la télécommande (rail de navigation, grande bannière, rangées d'affiches, fiches en plein écran) et petite appli à installer sur la TV.
 
 Stack : Node.js 22 + Express (API), Vue 3 + Vite (interface), une seule image Docker.
 
@@ -56,6 +57,23 @@ L'appli doit être servie en **HTTPS** (par exemple via Nginx Proxy Manager avec
 - **Ordinateur (Chrome / Edge)** : bouton 📲 Installer, ou l'icône d'installation dans la barre d'adresse.
 
 L'appli s'ouvre alors en plein écran avec sa propre icône, et un appui long sur l'icône donne des raccourcis vers la bibliothèque, « À venir » et l'activité. Les données ne sont jamais mises en cache : elles viennent toujours de votre serveur.
+
+## Sur Android TV / Google TV
+
+L'appli Android TV ouvre Mediamanagerr en **mode TV** : tout se fait à la télécommande (flèches, OK, Retour), avec un rail de navigation à gauche, une grande bannière pour le titre sélectionné, des rangées d'affiches et des fiches en plein écran. La touche **Retour** ferme la fiche ouverte.
+
+**Installer l'appli (une seule fois)**
+
+1. Sur la TV, installez **Downloader** (by AFTVnews) depuis le Play Store.
+2. Autorisez-le à installer des applis : Paramètres → Système → À propos → cliquez 7 fois sur « Build Android TV OS » pour activer les options développeur, puis Paramètres → Applis → Sécurité et restrictions → **Sources inconnues** → Downloader.
+3. Dans Downloader, tapez l'adresse `http://<ip-du-serveur-docker>:8085/tv.apk` (elle redirige vers le dernier APK construit par GitHub), puis **Installer**.
+4. Lancez **Mediamanagerr** depuis « Vos applis », saisissez l'adresse de votre Mediamanagerr (par exemple `https://media.maison.fr` ou `http://192.168.1.20:8085`) et connectez-vous avec votre compte Jellyfin.
+
+L'APK est reconstruit automatiquement par GitHub Actions à chaque modification du dossier `android/` et publié dans la release [`tv-latest`](https://github.com/jhenninot/Mediamanagerr/releases/tag/tv-latest). Pour le mettre à jour, refaites l'étape 3 : il s'installe par-dessus l'ancien et garde l'adresse et la connexion. Les nouveautés de l'interface, elles, arrivent sans réinstaller (l'appli affiche votre serveur).
+
+Pour changer de serveur : rail de gauche → **Changer de serveur**. Pour essayer le mode TV sur ordinateur : menu utilisateur → **Mode TV (télécommande)**, puis les flèches du clavier.
+
+> La clé de signature `android/app/mediamanagerr-tv.keystore` est volontairement dans le dépôt : elle sert seulement à ce que chaque APK s'installe par-dessus le précédent.
 
 ## Utilisateurs et sécurité
 

@@ -68,7 +68,7 @@ const groups = computed(() => {
 
     <div v-for="g in groups" :key="g.label" class="day">
       <h3>{{ g.label }}</h3>
-      <div v-for="(i, n) in g.items" :key="n" class="it" @click="openItem = i">
+      <div v-for="(i, n) in g.items" :key="n" class="it" tabindex="0" @click="openItem = i">
         <img :src="i.poster" alt="" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
         <div class="t">
           <b>{{ i.title }}</b>

@@ -5,6 +5,7 @@ import { api, session, streaming, loadStreaming, openPerson, openDiscover } from
 import FavButton from './FavButton.vue';
 import DetailModal from './DetailModal.vue';
 import AddDialog from './AddDialog.vue';
+import { tv } from '../tv.js';
 import { Search, X, Star, Check, Plus, Tv, Clapperboard, User, SlidersHorizontal } from 'lucide-vue-next';
 
 // Recherche libre de films et séries (TMDB), depuis le header
@@ -21,6 +22,13 @@ const kind = ref('all');
 const active = ref(-1);
 const input = ref(null);
 const root = ref(null);
+// big : page « Rechercher » du mode TV (champ pleine largeur, résultats dans la page)
+const props = defineProps({ big: Boolean });
+// mode TV : quand la télécommande quitte la recherche, on replie la liste
+function onFocusOut(e) {
+  if (props.big) return;
+  if (tv.on && root.value && !root.value.contains(e.relatedTarget)) open.value = false;
+}
 const detail = ref(null);
 const adding = ref(null);
 const refreshKey = ref(0);
@@ -141,6 +149,7 @@ function shortcut(e) {
   }
 }
 onMounted(() => {
+  if (props.big) nextTick(() => input.value?.focus());
   document.addEventListener('mousedown', outside);
   document.addEventListener('keydown', shortcut);
 });
@@ -160,7 +169,7 @@ function onAdded() {
 </script>
 
 <template>
-  <div ref="root" class="gs" :class="{ 'm-open': mobileOpen }">
+  <div ref="root" class="gs" :class="{ 'm-open': mobileOpen, big }" @focusout="onFocusOut">
     <button class="icon-only ghost m-btn" title="Rechercher un film ou une série" @click="showMobile"><Search /></button>
     <div class="field">
       <Search class="ico" />
@@ -180,7 +189,7 @@ function onAdded() {
       <button class="ghost m-close" @click="q = ''; close()">Fermer</button>
     </div>
 
-    <div v-if="open && q.trim().length >= 2 && !loading || (open && error)" class="drop" role="listbox">
+    <div v-if="(open || big) && q.trim().length >= 2 && !loading || (open && error)" class="drop" role="listbox">
       <div class="tabs">
         <button :class="{ active: kind === 'all' }" @click="kind = 'all'">Tout <span>{{ results.length + people.length }}</span></button>
         <button :class="{ active: kind === 'tv' }" @click="kind = 'tv'"><Tv />Séries <span>{{ results.filter((i) => i.type === 'tv').length }}</span></button>
@@ -192,7 +201,7 @@ function onAdded() {
       <ul v-else>
         <li v-if="shownPeople.length && kind === 'all'" class="sec">Personnes</li>
         <li v-for="(x, n) in shownPeople" :key="`p-${x.id}`" :class="{ active: n === active }" role="option" @mouseenter="active = n">
-          <div class="row" @click="showPerson(x)">
+          <div class="row" tabindex="0" @click="showPerson(x)">
             <img v-if="x.photo" :src="x.photo" alt="" loading="lazy" class="face" @error="x.photo = null" />
             <div v-else class="face none">{{ x.name.split(' ').map((w) => w[0]).slice(0, 2).join('') }}</div>
             <div class="meta">
@@ -204,7 +213,7 @@ function onAdded() {
         </li>
         <li v-if="shownPeople.length && shown.length && kind === 'all'" class="sec">Films et séries</li>
         <li v-for="(i, n) in shown" :key="`${i.type}-${i.tmdbId}`" :class="{ active: n + shownPeople.length === active }" role="option" @mouseenter="active = n + shownPeople.length">
-          <div class="row" @click="openDetail(i)">
+          <div class="row" tabindex="0" @click="openDetail(i)">
             <img v-if="i.poster" :src="i.poster.replace('/w342/', '/w154/')" alt="" loading="lazy" class="thumb" @error="i.poster = null" />
             <div v-else class="thumb"></div>
             <div class="meta">
@@ -270,6 +279,15 @@ li.active { background: #33384a; }
 .face { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--panel); flex: none; }
 .face.none { display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--muted); }
 .role { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #2d2547; color: #b9a6ff; margin-left: 4px; vertical-align: 1px; }
+
+/* page « Rechercher » du mode TV */
+.gs.big { max-width: none; width: 100%; }
+.gs.big .field input { font-size: 18px; padding: 14px 44px; }
+.gs.big .ico { left: 16px; width: 20px; height: 20px; }
+.gs.big .drop { position: static; width: auto; margin-top: 14px; }
+.gs.big ul { max-height: none; }
+.gs.big .thumb { width: 54px; }
+.gs.big .meta b { font-size: 16px; }
 
 @media (max-width: 720px) {
   .gs { flex: none; min-width: 0; max-width: none; margin-left: auto; }
