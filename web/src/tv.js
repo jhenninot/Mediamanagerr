@@ -31,6 +31,37 @@ function apply() {
 }
 apply();
 
+// ─── Taille d'affichage (zoom), propre à chaque appareil : la TV et l'ordinateur n'ont pas les mêmes besoins ───
+const ZOOM_KEY = 'mm-zoom';
+export const ZOOMS = [70, 80, 90, 100, 110, 125];
+function readZoom() {
+  try {
+    const z = Number(localStorage.getItem(ZOOM_KEY));
+    return ZOOMS.includes(z) ? z : 100;
+  } catch {
+    return 100;
+  }
+}
+tv.zoom = readZoom();
+function applyZoom() {
+  const el = document.documentElement;
+  el.style.zoom = tv.zoom === 100 ? '' : String(tv.zoom / 100);
+  // les unités vh sont aussi zoomées : var(--zoom) permet de les compenser (bannière du mode TV)
+  el.style.setProperty('--zoom', String(tv.zoom / 100));
+}
+applyZoom();
+export function setZoom(z) {
+  tv.zoom = z;
+  try {
+    localStorage.setItem(ZOOM_KEY, String(z));
+  } catch {}
+  applyZoom();
+}
+/** Taille suivante (une pression sur OK fait le tour des tailles) */
+export function nextZoom() {
+  setZoom(ZOOMS[(ZOOMS.indexOf(tv.zoom) + 1) % ZOOMS.length]);
+}
+
 export function setTv(on) {
   tv.on = on;
   try {
@@ -127,7 +158,9 @@ const history = []; // derniers éléments focalisés, pour revenir après la fe
 export function focusEl(el) {
   if (!el) return;
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  // rangées sous la bannière du mode TV : la rangée sélectionnée se cale juste sous la bannière
+  const block = el.closest('[data-tv-align="start"]') ? 'start' : 'nearest';
+  el.scrollIntoView({ block, inline: 'nearest', behavior: 'smooth' });
 }
 
 function isTextField(el) {

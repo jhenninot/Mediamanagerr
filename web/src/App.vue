@@ -13,8 +13,8 @@ import Library from './components/Library.vue';
 import Calendar from './components/Calendar.vue';
 import Activity from './components/Activity.vue';
 import Settings from './components/Settings.vue';
-import { tv, setTv } from './tv.js';
-import { Search, Monitor, Server } from 'lucide-vue-next';
+import { tv, setTv, nextZoom } from './tv.js';
+import { Search, Monitor, Server, ZoomIn } from 'lucide-vue-next';
 // pont fourni par l'appli Android TV
 const bridge = window.MediamanagerrTV || null;
 
@@ -109,6 +109,7 @@ async function logout() {
       <button v-for="t in railTop" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span><span v-if="t.key === 'favorites' && favorites.alerts" class="alert-dot"></span></button>
       <span class="grow"></span>
       <button v-for="t in railBottom" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span></button>
+      <button @click="nextZoom"><ZoomIn /><span class="lbl">Taille d'affichage : {{ tv.zoom }} %</span></button>
       <button v-if="!tv.app" @click="toggleTv"><Monitor /><span class="lbl">Quitter le mode TV</span></button>
       <button v-else-if="bridge" @click="bridge.changeServer()"><Server /><span class="lbl">Changer de serveur</span></button>
       <button @click="logout"><LogOut /><span class="lbl">Déconnexion ({{ session.user.name }})</span></button>
@@ -129,6 +130,7 @@ async function logout() {
             <button role="menuitem" :class="{ active: current === 'discover' }" @click="select('discover')"><SlidersHorizontal />Recherche avancée</button>
             <button role="menuitem" :class="{ active: current === 'streaming' }" @click="select('streaming')"><MonitorPlay />Mes abonnements</button>
             <button role="menuitem" @click="toggleTv"><Monitor />Mode TV (télécommande)</button>
+            <button role="menuitem" title="Change à chaque clic (70 à 125 %), retenu sur cet appareil" @click.stop="nextZoom"><ZoomIn />Taille d'affichage<span class="count">{{ tv.zoom }} %</span></button>
             <button v-if="installPrompt" role="menuitem" @click="install(); menuOpen = false"><Smartphone />Installer l'appli</button>
             <button role="menuitem" @click="logout"><LogOut />Déconnexion</button>
           </div>
@@ -185,17 +187,18 @@ nav button.active { background: var(--panel-2); color: var(--text); }
 .fade-enter-active, .fade-leave-active { transition: opacity .3s; }
 
 /* ─── Mode TV ─── */
-.tv-rail { position: fixed; left: 0; top: 0; bottom: 0; z-index: 25; width: 72px; display: flex; flex-direction: column; gap: 4px; padding: 18px 12px 14px; background: #0c0e12; border-right: 1px solid #1e222b; transition: width .18s; overflow: hidden; }
+.tv-rail { position: fixed; left: 0; top: 0; bottom: 0; z-index: 25; width: 72px; display: flex; flex-direction: column; gap: 2px; padding: 14px 12px 10px; background: #0c0e12; border-right: 1px solid #1e222b; transition: width .18s; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.tv-rail::-webkit-scrollbar { display: none; }
 .tv-rail:focus-within { width: 250px; box-shadow: 20px 0 60px #000c; }
-.rail-logo { width: 34px; height: 34px; border-radius: 9px; margin: 0 0 14px 7px; }
-.tv-rail button { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; height: 44px; padding: 0 13px; background: transparent; color: var(--muted); border-radius: 12px; white-space: nowrap; flex: none; }
+.rail-logo { width: 30px; height: 30px; border-radius: 8px; margin: 0 0 8px 9px; flex: none; }
+.tv-rail button { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; height: 40px; padding: 0 13px; background: transparent; color: var(--muted); border-radius: 12px; white-space: nowrap; flex: none; }
 .tv-rail button .lucide { width: 22px; height: 22px; margin: 0; }
 .tv-rail button.active { color: var(--accent); background: #1e2129; }
 .tv-rail .lbl { opacity: 0; transition: opacity .15s; font-size: 15px; }
 .tv-rail:focus-within .lbl { opacity: 1; }
 .tv-rail button:focus { outline: none; background: var(--text); color: #111; }
 .tv-rail .alert-dot { position: absolute; left: 34px; top: 9px; margin: 0; }
-.tv-rail .grow { flex: 1; }
+.tv-rail .grow { flex: 1; min-height: 8px; }
 .tv-main { margin-left: 72px; max-width: none; padding: 0 24px 40px; }
 .tv-search { padding-top: 28px; max-width: 900px; }
 .tv-search h1 { font-size: 26px; margin: 0 0 14px; }
