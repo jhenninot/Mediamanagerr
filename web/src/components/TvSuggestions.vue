@@ -23,11 +23,13 @@ const rows = computed(() => {
   for (const i of all) for (const g of i.genres) count[g] = (count[g] || 0) + 1;
   const genres = Object.entries(count).filter(([, n]) => n >= 4).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([g]) => g);
   for (const g of genres) out.push({ key: `g-${g}`, title: g, items: all.filter((i) => i.genres.includes(g)).slice(0, 20) });
+  // les 20 plus pertinents de chaque rangée, affichés par note décroissante
+  for (const r of out) r.items = [...r.items].sort((a, b) => (b.rating || 0) - (a.rating || 0));
   return out;
 });
 
 const hero = ref(null);
-const shown = computed(() => hero.value || props.items[0] || null);
+const shown = computed(() => hero.value || rows.value[0]?.items[0] || null);
 watch(
   () => props.items,
   (list) => {

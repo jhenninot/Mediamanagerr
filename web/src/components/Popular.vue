@@ -67,6 +67,8 @@ const onMine = (i) => !!i.watch?.stream?.some((p) => props.mine.has(p.key));
 function visible(row, limit) {
   let list = row.items.map((item, n) => ({ item, rank: row.rank ? (row.page - 1) * 20 + n + 1 : null }));
   if (row.rank && limit) list = list.slice(0, 10);
+  // par note décroissante, sauf le Top 10 (son propre classement) et « Prochainement » (pas encore noté)
+  if (!row.rank && row.key !== 'upcoming') list = [...list].sort((a, b) => (b.item.rating || 0) - (a.item.rating || 0));
   if (hideOwned.value) list = list.filter(({ item }) => !item.owned);
   if (props.filter === 'off') list = list.filter(({ item }) => !onMine(item));
   else if (props.filter === 'on') list = list.filter(({ item }) => onMine(item));
