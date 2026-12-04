@@ -7,7 +7,8 @@ import DetailModal from './DetailModal.vue';
 import Popular from './Popular.vue';
 import TvSuggestions from './TvSuggestions.vue';
 import { tv } from '../tv.js';
-import { RefreshCw, TriangleAlert, MonitorPlay, Sparkles, Flame } from 'lucide-vue-next';
+import { useBackClose } from '../backClose.js';
+import { RefreshCw, TriangleAlert, MonitorPlay, Sparkles, Flame, SlidersHorizontal, Eye } from 'lucide-vue-next';
 
 const props = defineProps({ type: { type: String, required: true } });
 const isTv = computed(() => props.type === 'tv');
@@ -97,7 +98,18 @@ const items = computed(() => {
 });
 
 // mode TV : toutes les suggestions, par pertinence (les rangées font le tri)
-const tvItems = computed(() => [...(data.value?.items || [])].sort((a, b) => b.score - a.score));
+const tvItems = computed(() => {
+  let list = data.value?.items || [];
+  if (genre.value) list = list.filter((i) => i.genres.includes(genre.value));
+  if (minRating.value) list = list.filter((i) => (i.rating || 0) >= minRating.value);
+  if (streaming.filter === 'off') list = list.filter((i) => !onMyServices(i));
+  else if (streaming.filter === 'on') list = list.filter(onMyServices);
+  return [...list].sort((a, b) => b.score - a.score);
+});
+// fenêtre « Options » du mode TV (filtres repliés)
+const tvOpts = ref(false);
+useBackClose(() => (tvOpts.value = false), () => tvOpts.value);
+const tvFilters = computed(() => [genre.value, minRating.value ? `≥ ${minRating.value}` : '', streaming.filter === 'on' ? 'Sur mes services' : streaming.filter === 'off' ? 'Pas sur mes services' : ''].filter(Boolean).join(' · '));
 
 function remove(item) {
   data.value.items = data.value.items.filter((i) => i.tmdbId !== item.tmdbId);
@@ -146,7 +158,44 @@ const since = computed(() =>
           <button class="active" @click="setMode('foryou')"><Sparkles />Pour vous</button>
           <button @click="setMode('popular')"><Flame />Populaires</button>
         </div>
+        <button class="opts-btn" @click="tvOpts = true"><SlidersHorizontal />Options<span v-if="tvFilters" class="on-dot"></span></button>
       </TvSuggestions>
+      <p v-if="data && !loading && !tvItems.length" class="muted tv-empty">Aucune suggestion avec ces filtres ({{ tvFilters }}) : changez-les dans Options.</p>
+      <div v-if="tvOpts" class="backdrop" @click.self="tvOpts = false">
+        <div class="opts" role="dialog" aria-modal="true" aria-label="Options">
+          <h2>Options</h2>
+          <div class="svcbar">
+            <span class="muted lbl"><MonitorPlay />Mes services</span>
+            <div class="seg">
+              <button :class="{ active: streaming.filter === 'all' }" @click="setFilter('all')">Tout</button>
+              <button :class="{ active: streaming.filter === 'off' }" @click="setFilter('off')">Pas sur mes services</button>
+              <button :class="{ active: streaming.filter === 'on' }" @click="setFilter('on')">Sur mes services</button>
+            </div>
+          </div>
+          <div class="opt-line">
+            <label>Genre
+              <select v-model="genre">
+                <option value="">Tous les genres</option>
+                <option v-for="g in genres" :key="g" :value="g">{{ g }}</option>
+              </select>
+            </label>
+            <label>Note minimale
+              <select v-model.number="minRating">
+                <option :value="0">Toutes les notes</option>
+                <option :value="6">≥ 6</option>
+                <option :value="7">≥ 7</option>
+                <option :value="8">≥ 8</option>
+              </select>
+            </label>
+          </div>
+          <p v-if="data" class="muted small">Calculé le {{ since }} à partir de {{ data.stats.history }} {{ isTv ? 'séries vues' : 'films vus' }}.</p>
+          <div class="opts-acts">
+            <button :disabled="loading" @click="(tvOpts = false), load(true)"><RefreshCw />Actualiser</button>
+            <button @click="(tvOpts = false), resetDismissed()"><Eye />Réafficher les écartés</button>
+            <button class="primary" data-tv-focus @click="tvOpts = false">Fermer</button>
+          </div>
+        </div>
+      </div>
     </template>
     <template v-else-if="tv.on">
       <Popular ref="popularRef" tv :type="type" :target="target" :mine="mine" :filter="streaming.filter" @open="(i) => (detail = { tmdbId: i.tmdbId, because: [] })" @add="(i) => (adding = i)">
@@ -262,7 +311,19 @@ const since = computed(() =>
 
 <style scoped>
 .modebar { margin: 18px 0 0; }
-.tvmode { position: absolute; top: 18px; right: 0; z-index: 2; }
+.tvmode { position: absolute; top: 18px; right: 10px; z-index: 2; }
+.opts-btn { position: absolute; top: 66px; right: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.opts-btn .lucide { margin: 0; width: 16px; height: 16px; }
+.on-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.tv-empty { margin-top: 20px; }
+.backdrop { position: fixed; inset: 0; z-index: 40; background: #000b; display: flex; justify-content: center; align-items: center; padding: 16px; }
+.opts { width: min(680px, 100%); background: var(--panel); border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+.opts h2 { margin: 0; font-size: 20px; }
+.opt-line { display: flex; gap: 16px; flex-wrap: wrap; }
+.opt-line label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.opts-acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.opts-acts button { display: inline-flex; align-items: center; gap: 6px; }
+.opts-acts .lucide { margin: 0; width: 16px; height: 16px; }
 .mode button { display: inline-flex; align-items: center; font-weight: 600; padding: 6px 14px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 8px; }
 h1 { font-size: 22px; margin: 0; }

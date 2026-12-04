@@ -338,7 +338,7 @@ defineExpose({ reload: load, markOwned });
 .tvp .row header { margin-bottom: 0; }
 .tvp .explore { position: relative; z-index: 1; }
 .tvp :deep(.poster) { scroll-margin-top: calc(46vh / var(--zoom, 1) + 64px); }
-.opts-btn { position: absolute; top: 66px; right: 0; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.opts-btn { position: absolute; top: 66px; right: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
 .opts-btn .lucide { margin: 0; width: 16px; height: 16px; }
 .opts { width: min(640px, 100%); background: var(--panel); border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; align-self: center; }
 .opts h2 { margin: 0; font-size: 20px; }
