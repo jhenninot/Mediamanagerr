@@ -95,7 +95,16 @@ const watchOn = computed(() =>
     };
   }),
 );
-const watchMine = computed(() => watchOn.value.filter((p) => p.mine));
+// Apple TV est inclus dans Canal+ : un titre Apple TV s'ouvre aussi dans l'appli Canal+ pour les abonnés Canal+.
+// JustWatch ne donne pas le lien Canal+ de ces titres : recherche sur Canal+ (titre copié).
+const viaCanal = computed(() => {
+  const list = watchOn.value;
+  if (!mine.value.has('canal+') || list.some((p) => p.key === 'canal+')) return null;
+  const apple = list.find((p) => p.key === 'apple tv');
+  if (!apple) return null;
+  return { key: 'canal+', name: 'Canal+', via: 'Apple TV', logo: null, exact: false, mine: true, href: streamingUrl('Canal+', d.value.title) };
+});
+const watchMine = computed(() => [...(viaCanal.value ? [viaCanal.value] : []), ...watchOn.value.filter((p) => p.mine && !(viaCanal.value && p.key === 'apple tv'))]);
 const jellyfinItem = computed(() => d.value?.services?.jellyfinItem || null);
 function onWatch(p) {
   if (!p.exact) onStreamingClick(d.value.title, p.name, notify);
@@ -156,7 +165,7 @@ function playTrailer() {
             </div>
             <div v-if="watchMine.length || jellyfinItem" class="watch">
               <a v-for="(p, i) in watchMine" :key="p.key" class="btn" :class="{ primary: i === 0 }" :href="p.href" target="_blank" rel="noopener noreferrer" :title="p.exact ? `Ouvrir « ${d.title} » dans ${p.name}` : `Chercher « ${d.title} » sur ${p.name}`" @click="onWatch(p)">
-                <img v-if="p.logo" :src="p.logo" alt="" />{{ i === 0 ? 'Regarder sur ' : '' }}{{ p.name }}
+                <img v-if="p.logo" :src="p.logo" alt="" />{{ i === 0 ? 'Regarder sur ' : '' }}{{ p.name }}<small v-if="p.via" class="via">({{ p.via }})</small>
               </a>
               <a v-if="jellyfinItem" class="btn" :class="{ primary: !watchMine.length }" :href="jellyfinAppLink(jellyfinItem)" target="_blank" rel="noopener" title="Dans votre bibliothèque Jellyfin">
                 <Play />Lire dans Jellyfin
@@ -329,6 +338,7 @@ h1 span { font-weight: 400; color: var(--muted); font-size: 22px; }
 .watch { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .watch .btn { gap: 8px; font-weight: 600; }
 .watch img { width: 22px; height: 22px; border-radius: 5px; }
+.watch .via { font-weight: 400; opacity: 0.75; }
 .side h4 { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 12px 0 6px; }
 .prov.other a { padding: 5px 10px; font-size: 12.5px; }
 .prov.other small { color: var(--muted); }

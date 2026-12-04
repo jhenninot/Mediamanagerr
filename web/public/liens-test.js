@@ -38,6 +38,8 @@
       ['cp-https-serie', 'Lien web série', CANAL_SERIE, 'all'],
       ['cp-intent-film', 'Intent appli Canal+ (film)', intentUrl(CANAL_FILM, 'com.canal.android.canal'), 'android'],
       ['cp-intent-serie', 'Intent appli Canal+ (série)', intentUrl(CANAL_SERIE, 'com.canal.android.canal'), 'android'],
+      ['cp-search', 'Recherche Canal+ « Stick » (série Apple TV)', 'https://www.canalplus.com/recherche/?q=Stick', 'all'],
+      ['cp-stick', 'Lien web Stick saison 2 (Apple TV via Canal+)', 'https://www.canalplus.com/series/stick-saison-2/h/41235694_50696', 'all'],
       ['cp-scheme-1', 'Schéma mycanal:// (hypothèse)', 'mycanal://' + CANAL_FILM.slice(8), 'all'],
       ['cp-scheme-2', 'Schéma canalplus:// (hypothèse)', 'canalplus://' + CANAL_FILM.slice(8), 'all'],
     ]],
