@@ -313,6 +313,43 @@ export async function coverDiagnostic(type) {
 
 // ─── Fiche de gestion ───
 
+const jellyfinLink = (id) => {
+  const base = config.jellyfin.publicUrl || config.jellyfin.url;
+  return base ? `${base}/web/#/details?id=${encodeURIComponent(id)}` : null;
+};
+
+/** Le titre dans la bibliothèque Jellyfin de l'utilisateur : { id, link } pour « Lire dans Jellyfin » */
+async function jellyfinItemFor(user, type, ids) {
+  if (!user?.jellyfin) return null;
+  try {
+    const lib = await cache.wrap(`jflib:${user.key}`, () => jellyfin.library(user.jellyfin), 60 * 1000);
+    const hit = lib.find(
+      (j) =>
+        j.type === type &&
+        ((ids.tmdbId && Number(j.ids.tmdb) === Number(ids.tmdbId)) ||
+          (ids.tvdbId && Number(j.ids.tvdb) === Number(ids.tvdbId)) ||
+          (ids.imdbId && j.ids.imdb === ids.imdbId)),
+    );
+    const link = hit && jellyfinLink(hit.jellyfinId);
+    return link ? { id: hit.jellyfinId, link } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Épisodes Jellyfin d'une série, par « saison:épisode » */
+async function jellyfinEpisodes(user, item) {
+  if (!item) return {};
+  try {
+    const eps = await cache.wrap(`jfeps:${user.key}:${item.id}`, () => jellyfin.episodes(user.jellyfin, item.id), 60 * 1000);
+    const out = {};
+    for (const e of eps) if (e.season != null && e.number != null) out[`${e.season}:${e.number}`] = { id: e.id, link: jellyfinLink(e.id) };
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 async function jellyfinWatched(user, series) {
   try {
     const hist = await cache.wrap(`jfhist:${user.key}`, () => jellyfin.history(user.jellyfin), 5 * 60 * 1000);
@@ -362,6 +399,7 @@ export async function libraryItem(type, id, user) {
       svc.client.get(`/movie/${id}`),
       svc.client.get('/history/movie', { movieId: id }).catch(() => []),
     ]);
+    const jellyfinItem = await jellyfinItemFor(user, 'movie', { tmdbId: m.tmdbId, imdbId: m.imdbId });
     const dl = q.filter((r) => r.movieId === id);
     return {
       type,
@@ -397,6 +435,7 @@ export async function libraryItem(type, id, user) {
       sizeOnDisk: m.sizeOnDisk || m.movieFile?.size || 0,
       queue: dl,
       history: (Array.isArray(hist) ? hist : hist.records || []).slice(0, 15).map(historyEvent),
+      jellyfinItem,
       link: svc.link(m),
     };
   }
@@ -407,6 +446,8 @@ export async function libraryItem(type, id, user) {
     svc.client.get('/episodefile', { seriesId: id }).catch(() => []),
     svc.client.get('/history/series', { seriesId: id, includeEpisode: true }).catch(() => []),
   ]);
+  const jellyfinItem = await jellyfinItemFor(user, 'tv', { tmdbId: s.tmdbId, tvdbId: s.tvdbId, imdbId: s.imdbId });
+  const jfEpisodes = await jellyfinEpisodes(user, jellyfinItem);
   const fileById = Object.fromEntries(files.map((f) => [f.id, f]));
   const dlByEpisode = Object.fromEntries(q.filter((r) => r.seriesId === id).map((r) => [r.episodeId, r]));
   const now = Date.now();
@@ -447,6 +488,7 @@ export async function libraryItem(type, id, user) {
               hasFile: e.hasFile,
               size: f?.size || 0,
               state,
+              jellyfin: jfEpisodes[`${e.seasonNumber}:${e.episodeNumber}`] || null,
             };
           }),
       };
@@ -479,6 +521,7 @@ export async function libraryItem(type, id, user) {
     queue: q.filter((r) => r.seriesId === id),
     history: (Array.isArray(hist) ? hist : hist.records || []).slice(0, 15).map(historyEvent),
     jellyfin: user ? await jellyfinWatched(user, { tmdbId: s.tmdbId, tvdbId: s.tvdbId }) : null,
+    jellyfinItem,
     link: svc.link(s),
   };
 }

@@ -88,6 +88,12 @@ export const jellyfin = {
     return (r.Items || []).map((i) => ({ type: i.Type === 'Movie' ? 'movie' : 'tv', title: i.Name, ids: ids(i), jellyfinId: i.Id }));
   },
 
+  /** Épisodes d'une série Jellyfin (identifiants pour « Lire dans Jellyfin ») */
+  async episodes(auth, seriesId) {
+    const r = await get(auth.token, `/Shows/${encodeURIComponent(seriesId)}/Episodes`, { UserId: auth.userId, EnableImages: 'false' });
+    return (r.Items || []).map((e) => ({ season: e.ParentIndexNumber, number: e.IndexNumber, id: e.Id }));
+  },
+
   /** Historique de l'utilisateur : films vus, séries regardées (nb d'épisodes vus), favoris */
   async history(auth) {
     const base = `/Users/${auth.userId}/Items`;

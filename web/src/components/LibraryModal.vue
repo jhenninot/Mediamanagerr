@@ -2,11 +2,11 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useBackClose } from '../backClose.js';
 import { api, session } from '../api.js';
-import { formatBytes, relDate, shortDate, duration, pad2 } from '../util.js';
+import { formatBytes, relDate, shortDate, duration, pad2, jellyfinAppLink } from '../util.js';
 import DetailModal from './DetailModal.vue';
 import { historyIcon } from '../icons.js';
 import InteractiveSearch from './InteractiveSearch.vue';
-import { X, TriangleAlert, Search, ListFilter, RefreshCw, Info, ExternalLink, Trash2, ChevronUp, ChevronDown, FileVideo, Eye } from 'lucide-vue-next';
+import { X, TriangleAlert, Search, ListFilter, RefreshCw, Info, ExternalLink, Trash2, ChevronUp, ChevronDown, FileVideo, Eye, Play } from 'lucide-vue-next';
 
 // focusSeason / focusEpisode : ouvre la fiche d'une série directement sur un épisode
 const props = defineProps({ type: String, id: Number, focusSeason: { type: Number, default: null }, focusEpisode: { type: Number, default: null } });
@@ -158,6 +158,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
               <template v-if="isTv && d.nextAiring"> · prochain épisode {{ relDate(d.nextAiring) }}</template>
             </div>
             <div class="actions">
+              <a v-if="d.jellyfinItem" class="btnlink jfplay" :href="jellyfinAppLink(d.jellyfinItem)" target="_blank" rel="noopener" title="Ouvrir dans Jellyfin"><Play />Lire dans Jellyfin</a>
               <template v-if="canManage">
                 <button v-if="isTv" class="primary" :disabled="isBusy('search') || !missingCount" @click="searchAll">
                   <Search />{{ missingCount ? `Rechercher les ${missingCount} manquants` : 'Rien à rechercher' }}
@@ -205,6 +206,8 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
                     <button class="toggle" :class="{ on: e.monitored }" :disabled="!canManage || isBusy(`em-${e.id}`)" @click="setEpisode(e, !e.monitored)"></button>
                     <span class="muted num">{{ s.number }}×{{ pad2(e.number) }}</span>
                     <span class="etitle">{{ e.title || '—' }}</span>
+                    <a v-if="e.jellyfin" class="icon-only ghost small eplay" :href="jellyfinAppLink(e.jellyfin)" target="_blank" rel="noopener" :title="`Lire ${s.number}×${pad2(e.number)} dans Jellyfin`"><Play /></a>
+                    <span v-else></span>
                     <span class="state" :class="e.state.kind">{{ e.state.label }}</span>
                     <span class="muted small date">{{ e.airDate ? (Date.parse(e.airDate) > Date.now() ? `le ${shortDate(e.airDate)}` : `diffusé le ${shortDate(e.airDate)}`) : '' }}</span>
                     <button v-if="canManage" class="icon-only ghost small" :disabled="isBusy(`es-${e.id}`)" title="Rechercher l'épisode" @click="searchEpisode(s, e)"><Search /></button>
@@ -337,6 +340,9 @@ h1 span { font-weight: 400; color: var(--muted); font-size: 19px; }
 .sub b { color: var(--text); }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .btnlink { display: inline-flex; align-items: center; border-radius: 8px; padding: 7px 12px; background: var(--panel-2); color: var(--text); text-decoration: none; }
+.btnlink.jfplay { background: linear-gradient(135deg, #aa5cc3, #00a4dc); color: #fff; font-weight: 700; }
+.eplay { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; color: var(--accent); }
+.eplay:hover { background: var(--panel-2); }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #6b7080; margin-right: 6px; }
 .dot.on { background: var(--ok); }
 .tabs { display: flex; gap: 4px; padding: 16px 26px 0; border-bottom: 1px solid #2d313c; }
@@ -347,7 +353,7 @@ h1 span { font-weight: 400; color: var(--muted); font-size: 19px; }
 .sh { display: grid; grid-template-columns: 34px auto 1fr auto auto auto; gap: 8px 12px; align-items: center; padding: 9px 12px; }
 .sname { background: none; padding: 0; font-weight: 700; text-align: left; white-space: nowrap; }
 .eps { border-top: 1px solid #30343f; }
-.ep { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto 150px 30px 30px; gap: 10px; align-items: center; padding: 6px 12px; border-top: 1px solid #2b2f3a; font-size: 13px; }
+.ep { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) 28px auto 150px 30px 30px; gap: 10px; align-items: center; padding: 6px 12px; border-top: 1px solid #2b2f3a; font-size: 13px; }
 .ep:first-child { border-top: 0; }
 .ep.focus { background: rgba(245, 180, 0, 0.12); box-shadow: inset 3px 0 0 var(--accent); }
 .etitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -394,7 +400,7 @@ h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: v
   .side { margin-top: 16px; }
   .sh { grid-template-columns: 34px auto 1fr auto; }
   .sh .progress { display: none; }
-  .ep { grid-template-columns: 34px 40px minmax(0, 1fr) auto 28px 28px; }
+  .ep { grid-template-columns: 34px 40px minmax(0, 1fr) 28px auto 28px 28px; }
   .ep .date { display: none; }
 }
 </style>
