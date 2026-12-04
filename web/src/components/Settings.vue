@@ -49,6 +49,11 @@ const sections = [
       { key: 'url', label: 'URL de la WebUI', placeholder: 'http://192.168.1.10:8080' },
       { key: 'username', label: 'Utilisateur' },
       { key: 'password', label: 'Mot de passe', secret: true },
+      { key: 'hiddenCategories', label: 'Catégories affichées dans Activité', type: 'chips', source: 'categories', help: 'Liste lue dans qBittorrent. Décochez une catégorie pour masquer, par exemple, vos torrents perso (les téléchargements Sonarr / Radarr restent toujours visibles).' },
+      { key: 'showCompleted', label: 'Afficher aussi les torrents terminés (en partage / en pause)', type: 'bool' },
+      { key: 'usersCanPause', label: 'Les utilisateurs autorisés à ajouter peuvent mettre en pause et reprendre', type: 'bool' },
+      { key: 'usersCanDelete', label: '…et supprimer des téléchargements (sinon : réservé aux admins)', type: 'bool' },
+      { key: 'deleteFiles', label: 'Suppression : effacer aussi les fichiers téléchargés par défaut', type: 'bool' },
     ],
   },
   {
@@ -106,6 +111,14 @@ function fieldVisible(section, field) {
   return !(field.hideIfEmpty && !listFor(section, field).length);
 }
 
+// cases « chips » : la valeur enregistrée est la liste des éléments décochés (masqués)
+function toggleChip(section, field, value) {
+  const list = forms[section.key][field.key];
+  const i = list.indexOf(value);
+  if (i >= 0) list.splice(i, 1);
+  else list.push(value);
+}
+
 function sourceHint(section) {
   const l = arrLists[section.key];
   if (!l) return 'Chargement des listes…';
@@ -121,6 +134,7 @@ function fillForms(settings) {
     for (const f of s.fields) {
       if (f.secret) forms[s.key][f.key] = '';
       else if (f.type === 'list') forms[s.key][f.key] = (settings[s.key][f.key] || []).join('\n');
+      else if (f.type === 'chips') forms[s.key][f.key] = [...(settings[s.key][f.key] || [])];
       else forms[s.key][f.key] = settings[s.key][f.key] ?? '';
     }
   }
@@ -130,7 +144,7 @@ onMounted(async () => {
   try {
     fillForms(await api.settings());
     status.value = await api.status();
-    await Promise.all(['sonarr', 'radarr'].map(loadArrLists));
+    await Promise.all(['sonarr', 'radarr', 'qbittorrent'].map(loadArrLists));
   } catch (e) {
     error.value = e.message;
   }
@@ -145,7 +159,7 @@ async function save(section, clearSecret) {
     const r = await api.saveSettings({ [section.key]: patch });
     fillForms(r.settings);
     Object.assign(status.value, r.status);
-    if (section.key === 'sonarr' || section.key === 'radarr') await loadArrLists(section.key);
+    if (['sonarr', 'radarr', 'qbittorrent'].includes(section.key)) await loadArrLists(section.key);
     const st = r.status[section.key];
     messages[section.key] = !st ? '✔ Enregistré' : st.ok ? `✔ Enregistré — ${st.info}` : st.configured ? `⚠ Enregistré, mais : ${st.error}` : '✔ Enregistré (non configuré)';
   } catch (e) {
@@ -176,7 +190,22 @@ async function save(section, clearSecret) {
       <p v-if="s.help" class="muted small">{{ s.help }}</p>
       <div v-if="current" class="fields">
         <template v-for="f in s.fields" :key="f.key">
-        <label v-if="fieldVisible(s, f)" :class="{ check: f.type === 'bool', wide: f.type === 'list' }">
+        <div v-if="f.type === 'chips' && fieldVisible(s, f)" class="chipfield">
+          {{ f.label }}
+          <div v-if="listFor(s, f).length" class="chips">
+            <button
+              v-for="o in listFor(s, f)"
+              :key="o.value"
+              type="button"
+              class="chipbtn"
+              :class="{ active: !forms[s.key][f.key].includes(o.value) }"
+              @click="toggleChip(s, f, o.value)"
+            >{{ forms[s.key][f.key].includes(o.value) ? '' : '✓ ' }}{{ o.label }}</button>
+          </div>
+          <span v-if="sourceHint(s)" class="muted small">{{ sourceHint(s) }}</span>
+          <span v-if="f.help" class="muted small">{{ f.help }}</span>
+        </div>
+        <label v-else-if="fieldVisible(s, f)" :class="{ check: f.type === 'bool', wide: f.type === 'list' }">
           <template v-if="f.type === 'bool'">
             <input v-model="forms[s.key][f.key]" type="checkbox" /> {{ f.label }}
           </template>
@@ -230,6 +259,8 @@ h2 { font-size: 16px; margin: 0; display: flex; align-items: center; gap: 8px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
 label.wide { grid-column: 1 / -1; }
+.chipfield { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
 textarea { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid #333949; border-radius: 8px; padding: 7px 10px; resize: vertical; }
 .secret { display: flex; gap: 6px; }
 .secret input { flex: 1; min-width: 0; }

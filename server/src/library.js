@@ -3,7 +3,7 @@
  * liste avec états, fiche de gestion, calendrier, activité (file d'attente,
  * historique, manquants, santé) et actions (recherche, surveillance, suppression…).
  */
-import { isConfigured } from './config.js';
+import { config, isConfigured } from './config.js';
 import { TtlCache } from './lib/cache.js';
 import { sonarr } from './services/sonarr.js';
 import { radarr } from './services/radarr.js';
@@ -60,6 +60,8 @@ async function queue(type) {
             ? `${q.series.title} · ${q.episode ? `${q.episode.seasonNumber}×${String(q.episode.episodeNumber).padStart(2, '0')}` : ''}`
             : q.title,
       episodeTitle: q.episode?.title || null,
+      seriesTitle: q.series?.title || null,
+      seasonNumber: q.episode?.seasonNumber ?? q.seasonNumber ?? null,
       release: q.title,
       progress: q.size ? Math.max(0, Math.min(1, 1 - q.sizeleft / q.size)) : 0,
       size: q.size || 0,
@@ -714,12 +716,7 @@ export async function activity() {
   ]);
 
   const q = queues.flat();
-  // Torrents qBittorrent non gérés par Sonarr/Radarr
-  const managed = new Set(q.map((r) => (r.downloadId || '').toLowerCase()));
-  const otherTorrents = torrents
-    ? torrents.torrents.filter((t) => !managed.has(t.hash.toLowerCase()) && t.progress < 1)
-    : [];
-
+  const downloads = buildDownloads(q, torrents);
   const alerts = [
     ...healths.flat().filter((h) => h.type === 'warning' || h.type === 'error').map((h) => ({ level: h.type, text: `${h.service} : ${h.message}` })),
     ...disks
@@ -737,13 +734,139 @@ export async function activity() {
     .slice(0, 40);
 
   return {
-    queue: q,
+    downloads,
+    qbittorrent: !!torrents,
     transfer: torrents?.transfer || null,
-    otherTorrents,
     recent,
     alerts: dedupAlerts,
     warnings,
   };
+}
+
+const QUEUE_PROBLEM = new Set(['importBlocked', 'failedPending', 'failed']);
+
+/**
+ * Liste unique des téléchargements : torrents qBittorrent, rattachés quand c'est possible
+ * à l'élément de la file Sonarr/Radarr correspondant (même hash), plus les éléments
+ * de la file gérés par un autre client.
+ */
+export function buildDownloads(queueItems, torrents) {
+  const byHash = new Map();
+  for (const it of queueItems) {
+    const h = (it.downloadId || '').toLowerCase();
+    if (!h) continue;
+    if (!byHash.has(h)) byHash.set(h, []);
+    byHash.get(h).push(it);
+  }
+  const qb = config.qbittorrent;
+  const hidden = new Set((qb.hiddenCategories || []).map((c) => c.toLowerCase()));
+  const out = [];
+  const used = new Set();
+
+  const linked = (items) => {
+    const first = items[0];
+    const libraryId = first.type === 'movie' ? first.movieId : first.seriesId;
+    let title = first.title;
+    let subtitle = first.episodeTitle || '';
+    if (first.type === 'tv' && first.seriesTitle) {
+      title = first.seriesTitle;
+      if (items.length > 1) {
+        const seasons = [...new Set(items.map((i) => i.seasonNumber).filter((n) => n != null))];
+        subtitle = seasons.length === 1 ? `Saison ${seasons[0]} · ${items.length} épisodes` : `${items.length} épisodes`;
+      } else {
+        const ep = first.title.split(' · ')[1] || '';
+        subtitle = [ep, first.episodeTitle].filter(Boolean).join(' · ');
+      }
+    }
+    const problem = items.find((i) => i.health !== 'ok' || QUEUE_PROBLEM.has(i.state));
+    return {
+      type: first.type,
+      libraryId,
+      poster: libraryId ? coverUrl(first.type, libraryId) : null,
+      title,
+      subtitle,
+      source: first.type === 'movie' ? 'Radarr' : 'Sonarr',
+      quality: first.quality,
+      queueId: first.id,
+      queueState: problem ? problem.state || problem.status : first.state || first.status,
+      importProblem: !!problem,
+      messages: [...new Set(items.flatMap((i) => i.messages))].slice(0, 3),
+    };
+  };
+
+  for (const t of torrents?.torrents || []) {
+    const h = t.hash.toLowerCase();
+    const items = byHash.get(h);
+    if (items) used.add(h);
+    if (!items && hidden.has((t.category || '(aucune)').toLowerCase())) continue;
+    const finished = ['seeding', 'done'].includes(t.kind);
+    const base = items
+      ? linked(items)
+      : { type: null, libraryId: null, poster: null, title: t.name, subtitle: '', source: null, quality: null, importProblem: false, messages: [] };
+    // terminé et sans souci d'import : masqué si l'option est décochée
+    if (finished && !base.importProblem && !qb.showCompleted) continue;
+    out.push({
+      key: h,
+      hash: t.hash,
+      name: t.name,
+      ...base,
+      category: t.category || '',
+      kind: base.importProblem ? 'import' : t.kind,
+      progress: t.progress,
+      size: t.size,
+      dlspeed: t.dlspeed,
+      upspeed: t.upspeed,
+      eta: t.eta > 0 && t.eta < 8640000 ? t.eta : null,
+      ratio: t.ratio,
+      seeds: t.seeds,
+      seedsTotal: t.seedsTotal,
+      addedOn: t.addedOn,
+    });
+  }
+
+  // File Sonarr/Radarr hors qBittorrent (autre client, ou qBittorrent injoignable)
+  const rest = new Map();
+  for (const it of queueItems) {
+    const h = (it.downloadId || '').toLowerCase();
+    if (h && used.has(h)) continue;
+    const k = h || `${it.type}-${it.id}`;
+    if (!rest.has(k)) rest.set(k, []);
+    rest.get(k).push(it);
+  }
+  for (const [k, items] of rest) {
+    const base = linked(items);
+    const first = items[0];
+    const kind = base.importProblem
+      ? 'import'
+      : first.status === 'paused'
+        ? 'paused'
+        : first.status === 'queued' || first.status === 'delay'
+          ? 'queued'
+          : first.status === 'completed'
+            ? 'done'
+            : 'downloading';
+    out.push({
+      key: k,
+      hash: null,
+      name: first.release,
+      ...base,
+      client: first.client,
+      category: '',
+      kind,
+      progress: first.progress,
+      size: items.reduce((n, i) => Math.max(n, i.size || 0), 0),
+      dlspeed: 0,
+      upspeed: 0,
+      eta: first.timeleft,
+      ratio: null,
+      seeds: null,
+      seedsTotal: null,
+      addedOn: 0,
+    });
+  }
+
+  const order = { import: 0, error: 0, stalled: 1, downloading: 1, checking: 1, queued: 2, paused: 3, seeding: 4, done: 5 };
+  return out.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || b.addedOn - a.addedOn);
 }
 
 export async function missing() {

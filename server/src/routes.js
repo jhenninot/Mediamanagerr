@@ -319,7 +319,41 @@ api.get(
   }),
 );
 
-api.get('/activity', wrap(async (_req, res) => res.json(await activity())));
+// Droits sur les torrents : admins, ou utilisateurs autorisés à ajouter si l'option qBittorrent le permet
+const torrentRights = (user) => {
+  const canAddUser = user.isAdmin || config.general.usersCanAdd;
+  return {
+    pause: user.isAdmin || (canAddUser && config.qbittorrent.usersCanPause),
+    remove: user.isAdmin || (canAddUser && config.qbittorrent.usersCanDelete),
+    manage: canAddUser,
+    deleteFiles: config.qbittorrent.deleteFiles,
+  };
+};
+
+api.get('/activity', wrap(async (req, res) => res.json({ ...(await activity()), can: torrentRights(req.user) })));
+api.post(
+  '/activity/torrent/:hash/:action',
+  wrap(async (req, res) => {
+    if (!isConfigured.qbittorrent()) return res.status(400).json({ error: "qBittorrent n'est pas configuré" });
+    const { hash, action } = req.params;
+    if (hash !== 'all' && !/^[a-f0-9]{40,64}$/i.test(hash)) return res.status(400).json({ error: 'Torrent inconnu' });
+    const can = torrentRights(req.user);
+    if (action === 'pause' || action === 'resume' || action === 'altspeed') {
+      if (!can.pause) return res.status(403).json({ error: 'Vous ne pouvez pas mettre en pause les téléchargements' });
+      if (action === 'altspeed') await qbittorrent.toggleAltSpeed();
+      else await qbittorrent[action](hash);
+    } else if (action === 'delete') {
+      if (!can.remove || hash === 'all') return res.status(403).json({ error: 'Vous ne pouvez pas supprimer de téléchargement' });
+      const deleteFiles = req.body?.deleteFiles ?? config.qbittorrent.deleteFiles;
+      await qbittorrent.remove(hash, !!deleteFiles);
+      console.log(`[api] ${req.user.name} a supprimé le torrent ${hash}${deleteFiles ? ' (avec les fichiers)' : ''}`);
+      invalidateLibraryCache();
+    } else {
+      return res.status(400).json({ error: `Action inconnue : ${action}` });
+    }
+    res.json({ ok: true });
+  }),
+);
 api.get('/activity/missing', wrap(async (_req, res) => res.json(await missing())));
 api.post(
   '/activity/missing/:type/search',
@@ -359,6 +393,11 @@ api.get(
   requireAdmin,
   wrap(async (req, res) => {
     const key = req.params.service;
+    if (key === 'qbittorrent') {
+      if (!isConfigured.qbittorrent()) return res.json({ configured: false });
+      const cats = await qbittorrent.categories();
+      return res.json({ configured: true, categories: ['(aucune)', ...cats].map((c) => ({ value: c, label: c === '(aucune)' ? 'sans catégorie' : c })) });
+    }
     if (key !== 'sonarr' && key !== 'radarr') return res.status(400).json({ error: 'service inconnu' });
     if (isConfigured[key] && !isConfigured[key]()) return res.json({ configured: false });
     const o = await (key === 'sonarr' ? sonarr : radarr).options();

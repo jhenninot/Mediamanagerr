@@ -191,6 +191,7 @@ export const api = {
   optimizeClear: () => call('DELETE', '/optimize/jobs'),
   optimizePreview: (key, opts) => call('POST', '/optimize/preview', { key, opts }),
   optimizeDetect: () => call('POST', '/optimize/detect'),
+  torrentAction: (hash, action, body) => call('POST', `/activity/torrent/${hash}/${action}`, body),
   queueAction: (type, id, action) => call('POST', `/activity/queue/${type}/${id}/${action}`),
 };
 

@@ -29,7 +29,16 @@ export const SCHEMA = {
     monitor: {},
     searchOnAdd: { bool: true },
   },
-  qbittorrent: { url: { url: true }, username: {}, password: { secret: true } },
+  qbittorrent: {
+    url: { url: true },
+    username: {},
+    password: { secret: true },
+    hiddenCategories: { list: true },
+    showCompleted: { bool: true },
+    usersCanPause: { bool: true },
+    usersCanDelete: { bool: true },
+    deleteFiles: { bool: true },
+  },
   general: { usersCanAdd: { bool: true }, publicUrl: { url: true } },
   optimize: {
     enabled: { bool: true },

@@ -51,6 +51,12 @@ export const config = {
     url: trimUrl(process.env.QBITTORRENT_URL),
     username: process.env.QBITTORRENT_USERNAME || '',
     password: process.env.QBITTORRENT_PASSWORD || '',
+    // Page Activité : catégories masquées, torrents terminés, droits des non-admins
+    hiddenCategories: list(process.env.QBITTORRENT_HIDDEN_CATEGORIES),
+    showCompleted: process.env.QBITTORRENT_SHOW_COMPLETED !== 'false',
+    usersCanPause: process.env.QBITTORRENT_USERS_CAN_PAUSE !== 'false',
+    usersCanDelete: process.env.QBITTORRENT_USERS_CAN_DELETE === 'true',
+    deleteFiles: process.env.QBITTORRENT_DELETE_FILES !== 'false',
   },
 
   // Outil « Optimiser l'espace » (conversion ffmpeg) : réglable ensuite dans l'interface
