@@ -4,6 +4,7 @@ import { useBackClose } from '../backClose.js';
 import { api, session, streaming, saveStreaming } from '../api.js';
 import RowsPanel from './RowsPanel.vue';
 import PosterTile from './PosterTile.vue';
+import TvHero from './TvHero.vue';
 import FavButton from './FavButton.vue';
 import { ChevronLeft, ChevronRight, Compass, TriangleAlert, X, Star, Plus, Info, Check, SlidersHorizontal, Ellipsis, EyeOff, ArrowUp, ArrowDown } from 'lucide-vue-next';
 
@@ -13,6 +14,7 @@ const props = defineProps({
   target: String,
   mine: { type: Set, default: () => new Set() },
   filter: { type: String, default: 'all' }, // filtre « Mes services » partagé avec « Pour vous »
+  tv: Boolean, // mode TV : bannière du titre sélectionné, réglages repliés dans « Options »
 });
 const emit = defineEmits(['open', 'add']);
 
@@ -147,6 +149,21 @@ function markOwned(tmdbId, label) {
 
 // ─── Rangées « Populaire sur… » choisies par l'utilisateur ───
 const customizing = ref(false);
+
+// ─── Mode TV ───
+const heroPick = ref(null); // { item, row }
+const hero = computed(() => {
+  if (heroPick.value) return heroPick.value;
+  const row = home.value?.rows?.find((r) => visible(r, true).length);
+  return row ? { item: visible(row, true)[0].item, row, rank: visible(row, true)[0].rank } : null;
+});
+const heroKick = computed(() => {
+  const h = hero.value;
+  if (!h) return '';
+  return h.rank ? `${h.row.title} · n° ${h.rank}` : h.row.title;
+});
+const optsOpen = ref(false);
+useBackClose(() => (optsOpen.value = false), () => optsOpen.value);
 const menuFor = ref(''); // rangée dont le menu ⋯ est ouvert
 const provKey = (row) => (row.key.startsWith('p-') ? row.key.slice(2) : '');
 function toggleMenu(row) {
@@ -180,8 +197,26 @@ defineExpose({ reload: load, markOwned });
 </script>
 
 <template>
-  <div class="popular">
-    <div class="topbar">
+  <div class="popular" :class="{ tvp: tv }">
+    <TvHero v-if="tv" :item="hero?.item" :type="type" :kick="heroKick" :mine="mine" :dim="loading">
+      <slot name="corner" />
+      <button class="opts-btn" @click="optsOpen = true"><SlidersHorizontal />Options</button>
+    </TvHero>
+    <div v-if="tv && optsOpen" class="backdrop" @click.self="optsOpen = false">
+      <div class="opts" role="dialog" aria-modal="true" aria-label="Options">
+        <h2>Options</h2>
+        <slot name="options" />
+        <label class="hide-owned">
+          <button class="toggle" :class="{ on: hideOwned }" role="switch" :aria-checked="hideOwned" @click="hideOwned = !hideOwned"></button>
+          <span>Masquer ce que j'ai déjà <span class="muted">(vu, dans Jellyfin ou dans {{ target }})</span></span>
+        </label>
+        <div class="opts-acts">
+          <button v-if="home" @click="(optsOpen = false), (customizing = true)"><SlidersHorizontal />Personnaliser les rangées</button>
+          <button class="primary" data-tv-focus @click="optsOpen = false">Fermer</button>
+        </div>
+      </div>
+    </div>
+    <div v-if="!tv" class="topbar">
       <label class="hide-owned">
         <button class="toggle" :class="{ on: hideOwned }" role="switch" :aria-checked="hideOwned" @click="hideOwned = !hideOwned"></button>
         <span>Masquer ce que j'ai déjà <span class="muted">(vu, dans Jellyfin ou dans {{ target }})</span></span>
@@ -222,6 +257,8 @@ defineExpose({ reload: load, markOwned });
             :rank="rank"
             :badge="avail(item, row.key)"
             :soon="soon(item)"
+            data-tv-align="start"
+            @focusin="heroPick = { item, row, rank }"
             @open="emit('open', item)"
             @add="emit('add', item)"
           />
@@ -248,7 +285,7 @@ defineExpose({ reload: load, markOwned });
             </div>
           </header>
           <div :ref="(el) => (scrollers.explored = el)" class="strip">
-            <PosterTile v-for="{ item } in visible(explored, true)" :key="item.tmdbId" :item="item" :badge="avail(item, explored.key)" :soon="soon(item)" @open="emit('open', item)" @add="emit('add', item)" />
+            <PosterTile v-for="{ item } in visible(explored, true)" :key="item.tmdbId" :item="item" :badge="avail(item, explored.key)" :soon="soon(item)" data-tv-align="start" @focusin="heroPick = { item, row: explored }" @open="emit('open', item)" @add="emit('add', item)" />
             <p v-if="!visible(explored, true).length" class="muted empty">Tout est masqué par vos filtres.</p>
           </div>
         </section>
@@ -297,6 +334,17 @@ defineExpose({ reload: load, markOwned });
 </template>
 
 <style scoped>
+.tvp .row { position: relative; z-index: 1; margin-top: 6px; }
+.tvp .row header { margin-bottom: 0; }
+.tvp .explore { position: relative; z-index: 1; }
+.tvp :deep(.poster) { scroll-margin-top: calc(46vh / var(--zoom, 1) + 64px); }
+.opts-btn { position: absolute; top: 66px; right: 0; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.opts-btn .lucide { margin: 0; width: 16px; height: 16px; }
+.opts { width: min(640px, 100%); background: var(--panel); border-radius: 16px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; align-self: center; }
+.opts h2 { margin: 0; font-size: 20px; }
+.opts-acts { display: flex; gap: 10px; justify-content: flex-end; }
+.opts-acts button { display: inline-flex; align-items: center; gap: 6px; }
+.opts-acts .lucide { margin: 0; width: 16px; height: 16px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 6px; }
 .hide-owned { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; cursor: pointer; }
 .custom { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 12px; }

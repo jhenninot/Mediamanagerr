@@ -148,6 +148,26 @@ const since = computed(() =>
         </div>
       </TvSuggestions>
     </template>
+    <template v-else-if="tv.on">
+      <Popular ref="popularRef" tv :type="type" :target="target" :mine="mine" :filter="streaming.filter" @open="(i) => (detail = { tmdbId: i.tmdbId, because: [] })" @add="(i) => (adding = i)">
+        <template #corner>
+          <div class="seg mode tvmode">
+            <button @click="setMode('foryou')"><Sparkles />Pour vous</button>
+            <button class="active" @click="setMode('popular')"><Flame />Populaires</button>
+          </div>
+        </template>
+        <template #options>
+          <div class="svcbar">
+            <span class="muted lbl"><MonitorPlay />Mes services</span>
+            <div class="seg">
+              <button :class="{ active: streaming.filter === 'all' }" @click="setFilter('all')">Tout</button>
+              <button :class="{ active: streaming.filter === 'off' }" @click="setFilter('off')">Pas sur mes services</button>
+              <button :class="{ active: streaming.filter === 'on' }" @click="setFilter('on')">Sur mes services</button>
+            </div>
+          </div>
+        </template>
+      </Popular>
+    </template>
     <template v-else>
     <div class="modebar">
       <div class="seg mode">
