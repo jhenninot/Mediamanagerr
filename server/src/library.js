@@ -111,10 +111,15 @@ export async function listLibrary(type) {
     ]);
     const profileName = Object.fromEntries(profiles.map((p) => [p.id, p.name]));
     const queuedBy = {};
+    const progressBy = {};
     for (const r of q) {
       const k = type === 'movie' ? r.movieId : r.seriesId;
-      if (k) queuedBy[k] = (queuedBy[k] || 0) + 1;
+      if (!k) continue;
+      queuedBy[k] = (queuedBy[k] || 0) + 1;
+      (progressBy[k] ||= []).push(r.progress || 0);
     }
+    const avgProgress = (k) =>
+      progressBy[k] ? Math.round((100 * progressBy[k].reduce((a, b) => a + b, 0)) / progressBy[k].length) : null;
 
     const list = items.map((i) => {
       const base = {
@@ -127,6 +132,9 @@ export async function listLibrary(type) {
         status: i.status,
         added: i.added,
         tmdbId: i.tmdbId || null,
+        tvdbId: i.tvdbId || null,
+        imdbId: i.imdbId || null,
+        progress: avgProgress(i.id),
         poster: coverUrl(type, i.id),
         qualityProfile: profileName[i.qualityProfileId] || null,
         link: svc.link(i),
@@ -176,6 +184,47 @@ export async function listLibrary(type) {
 
     return { type, stats, items: list };
   });
+}
+
+/**
+ * Titres présents dans Sonarr / Radarr mais pas encore dans la bibliothèque Jellyfin de l'utilisateur
+ * (rapprochement par identifiants TMDB / TVDB / IMDb). Les titres non surveillés et sans fichier
+ * sont ignorés : ils n'arriveront jamais. `jellyfin: null` si Jellyfin est injoignable.
+ */
+export function waitingReason(i) {
+  const b = i.badge;
+  if (b.kind === 'dl') return { kind: 'dl', label: i.progress != null ? `Téléchargement · ${i.progress} %` : 'Téléchargement' };
+  if (b.kind === 'ok' || (i.type === 'tv' && i.episodeFileCount)) return { kind: 'scan', label: 'Fichiers prêts · scan Jellyfin' };
+  return { kind: b.kind, label: b.label, date: b.date || null };
+}
+
+export function markJellyfin(data, jfLib) {
+  const have = new Set();
+  for (const j of jfLib) {
+    if (j.type !== data.type) continue;
+    if (j.ids.tmdb) have.add(`tmdb:${j.ids.tmdb}`);
+    if (j.ids.tvdb) have.add(`tvdb:${j.ids.tvdb}`);
+    if (j.ids.imdb) have.add(`imdb:${j.ids.imdb}`);
+  }
+  const onJf = (i) =>
+    (i.tmdbId && have.has(`tmdb:${i.tmdbId}`)) || (i.tvdbId && have.has(`tvdb:${i.tvdbId}`)) || (i.imdbId && have.has(`imdb:${i.imdbId}`));
+  const items = data.items.map((i) => {
+    const hasFiles = i.type === 'movie' ? i.hasFile : i.episodeFileCount > 0;
+    const waiting = !onJf(i) && (i.monitored || hasFiles);
+    return { ...i, jellyfin: !waiting, waiting: waiting ? waitingReason(i) : null };
+  });
+  return { ...data, jellyfin: true, items };
+}
+
+export async function listLibraryFor(type, user) {
+  const data = await listLibrary(type);
+  if (!user?.jellyfin) return data;
+  try {
+    const lib = await cache.wrap(`jflib:${user.key}`, () => jellyfin.library(user.jellyfin), 60 * 1000);
+    return markJellyfin(data, lib);
+  } catch {
+    return { ...data, jellyfin: null };
+  }
 }
 
 /**

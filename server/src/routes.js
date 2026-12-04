@@ -7,8 +7,8 @@ import { sonarr } from './services/sonarr.js';
 import { qbittorrent } from './services/qbittorrent.js';
 import { getDetails, invalidateLibraries } from './details.js';
 import {
-  listLibrary,
   libraryItem,
+  listLibraryFor,
   cover,
   runAction,
   calendar,
@@ -260,7 +260,7 @@ const canManage = canAdd;
 
 api.get(
   '/library/:type',
-  wrap(async (req, res) => res.json(await listLibrary(checkType(req.params.type)))),
+  wrap(async (req, res) => res.json(await listLibraryFor(checkType(req.params.type), req.user))),
 );
 
 api.get(
