@@ -1,5 +1,5 @@
 /** Fiche détaillée d'un film / d'une série pour la fenêtre de l'interface */
-import { providerKey } from './streaming.js';
+import { providerKey, providerName } from './streaming.js';
 import { config, isConfigured } from './config.js';
 import { TtlCache } from './lib/cache.js';
 import { tmdb, IMG } from './services/tmdb.js';
@@ -198,7 +198,7 @@ export async function getDetails(type, tmdbId, user) {
       flatrate: [...new Map(
         [...(providers?.flatrate || []), ...(providers?.free || []), ...(providers?.ads || [])].map((p) => [
           providerKey(p.provider_name),
-          { name: p.provider_name.replace(/\s+(?:(?:basic|standard)\s+)?with ads$|\s+(?:amazon|apple tv|roku premium)\s+channel$/i, ''), logo: img(p.logo_path, 'w92') },
+          { name: providerName(p.provider_name), logo: img(p.logo_path, 'w92') },
         ]).reverse(),
       ).values()].reverse(),
     },

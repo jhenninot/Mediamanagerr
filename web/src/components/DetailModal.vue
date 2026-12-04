@@ -96,8 +96,8 @@ function playTrailer() {
 </script>
 
 <template>
-  <div class="backdrop" @click.self="emit('close')">
-    <div ref="scroller" class="modal" role="dialog" aria-modal="true">
+  <div ref="scroller" class="backdrop" @click.self="emit('close')">
+    <div class="modal" role="dialog" aria-modal="true">
       <button class="icon-only close" title="Fermer (Échap)" @click="emit('close')"><X /></button>
       <button v-if="stack.length > 1" class="icon-only back" title="Retour" @click="back"><ArrowLeft /></button>
 
