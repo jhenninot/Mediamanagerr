@@ -95,11 +95,11 @@ const watchOn = computed(() =>
     };
   }),
 );
-// Apple TV est inclus dans Canal+ : un titre Apple TV s'ouvre aussi dans l'appli Canal+ pour les abonnés Canal+.
-// JustWatch ne donne pas le lien Canal+ de ces titres : recherche sur Canal+ (titre copié).
+// Apple TV via Canal+ (réglage de Mes abonnements) : les titres Apple TV s'ouvrent dans l'appli Canal+.
+// JustWatch ne donne pas le lien Canal+ de ces titres : fiche Google « regarder sur Canal+ ».
 const viaCanal = computed(() => {
   const list = watchOn.value;
-  if (!mine.value.has('canal+') || list.some((p) => p.key === 'canal+')) return null;
+  if (streaming.appleVia !== 'canal' || !mine.value.has('apple tv') || list.some((p) => p.key === 'canal+' && p.mine)) return null;
   const apple = list.find((p) => p.key === 'apple tv');
   if (!apple) return null;
   return { key: 'canal+', name: 'Canal+', via: 'Apple TV', logo: null, exact: false, mine: true, href: streamingUrl('Canal+', d.value.title) };

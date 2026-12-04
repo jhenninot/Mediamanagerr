@@ -17,6 +17,9 @@ const kind = ref('all'); // all | sub | free
 const showAll = ref(false);
 const toast = ref('');
 const brokenLogo = ref(new Set());
+// Apple TV en direct (appli Apple TV) ou inclus dans Canal+ (les titres s'ouvrent dans l'appli Canal+)
+const appleVia = ref('direct');
+const initialVia = ref('direct');
 
 const TOP = 18; // services les plus populaires affichés d'emblée
 
@@ -26,6 +29,7 @@ onMounted(async () => {
     catalog.value = r.providers;
     selected.value = new Set(r.selected);
     initial.value = [...selected.value].sort().join('|');
+    appleVia.value = initialVia.value = r.appleVia || 'direct';
     configured.value = r.configured;
   } catch (e) {
     error.value = e.message;
@@ -34,7 +38,7 @@ onMounted(async () => {
   }
 });
 
-const dirty = computed(() => [...selected.value].sort().join('|') !== initial.value || !configured.value);
+const dirty = computed(() => [...selected.value].sort().join('|') !== initial.value || appleVia.value !== initialVia.value || !configured.value);
 
 function visible(list, limited) {
   let l = list;
@@ -75,8 +79,9 @@ function logoError(p) {
 async function save() {
   saving.value = true;
   try {
-    await saveStreaming({ providers: [...selected.value] });
+    await saveStreaming({ providers: [...selected.value], appleVia: appleVia.value });
     initial.value = [...selected.value].sort().join('|');
+    initialVia.value = appleVia.value;
     configured.value = true;
     toast.value = 'Abonnements enregistrés';
     setTimeout(() => (toast.value = ''), 2500);
@@ -114,6 +119,15 @@ async function save() {
         <button class="primary save" :disabled="saving || !dirty" @click="save">{{ saving ? 'Enregistrement…' : dirty ? 'Enregistrer' : 'Enregistré' }}</button>
       </div>
 
+      <div v-if="selected.has('apple tv')" class="via">
+        <span><b>Apple TV</b> : comment y avez-vous accès ?</span>
+        <div class="seg">
+          <button :class="{ active: appleVia === 'direct' }" @click="appleVia = 'direct'">En direct (appli Apple TV)</button>
+          <button :class="{ active: appleVia === 'canal' }" @click="appleVia = 'canal'">Via Canal+</button>
+        </div>
+        <span v-if="appleVia === 'canal'" class="muted small">Les titres Apple TV s'ouvriront dans l'appli Canal+.</span>
+      </div>
+
       <template v-for="group in [{ title: 'Abonnements', list: shownSubs }, { title: 'Gratuits (avec ou sans publicité)', list: shownFree }]" :key="group.title">
         <template v-if="group.list.length">
           <h3>{{ group.title }}</h3>
@@ -136,6 +150,8 @@ async function save() {
 </template>
 
 <style scoped>
+.via { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); border-radius: 10px; padding: 10px 12px; margin: 4px 0 8px; }
+.via .small { font-size: 12.5px; }
 .page { max-width: 1100px; padding-bottom: 40px; }
 h1 { font-size: 22px; margin: 20px 0 6px; }
 .intro { margin: 0 0 14px; font-size: 14px; }

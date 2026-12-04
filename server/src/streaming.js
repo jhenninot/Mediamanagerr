@@ -71,6 +71,7 @@ export async function streamingSettings(user) {
     selected: saved.providers ?? providers.filter((p) => p.free).map((p) => p.key),
     filter: saved.filter,
     rows: saved.rows, // rangées « Populaire sur… » choisies (null : vos services cochés)
+    appleVia: saved.appleVia, // Apple TV : « direct » (appli Apple TV) ou « canal » (inclus dans Canal+, appli Canal+)
   };
 }
 
@@ -87,6 +88,10 @@ export function updateStreaming(user, body = {}) {
   if (body.filter !== undefined) {
     if (!FILTERS.includes(body.filter)) throw Object.assign(new Error('filtre inconnu'), { status: 400 });
     patch.filter = body.filter;
+  }
+  if (body.appleVia !== undefined) {
+    if (!['direct', 'canal'].includes(body.appleVia)) throw Object.assign(new Error('appleVia inconnu'), { status: 400 });
+    patch.appleVia = body.appleVia;
   }
   setStreaming(user.key, patch);
   return getStreaming(user.key);

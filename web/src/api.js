@@ -90,14 +90,14 @@ export async function toggleFavorite(type, tmdbId, { undo = true } = {}) {
 }
 
 /** Abonnements streaming de l'utilisateur connecté (clés des services cochés, filtre des suggestions) */
-export const streaming = reactive({ loaded: false, configured: false, selected: [], filter: 'all', rows: null });
+export const streaming = reactive({ loaded: false, configured: false, selected: [], filter: 'all', rows: null, appleVia: 'direct' });
 let streamingLoad = null;
 export function loadStreaming(force = false) {
   if (!streamingLoad || force) {
     streamingLoad = api
       .streaming()
       .then((r) => {
-        Object.assign(streaming, { loaded: true, configured: r.configured, selected: r.selected, filter: r.filter, rows: r.rows ?? null });
+        Object.assign(streaming, { loaded: true, configured: r.configured, selected: r.selected, filter: r.filter, rows: r.rows ?? null, appleVia: r.appleVia || 'direct' });
         return r;
       })
       .catch((e) => {
@@ -109,13 +109,14 @@ export function loadStreaming(force = false) {
 }
 export function resetStreaming() {
   streamingLoad = null;
-  Object.assign(streaming, { loaded: false, configured: false, selected: [], filter: 'all', rows: null });
+  Object.assign(streaming, { loaded: false, configured: false, selected: [], filter: 'all', rows: null, appleVia: 'direct' });
 }
 export async function saveStreaming(patch) {
   const r = await api.saveStreaming(patch);
   if (patch.providers) Object.assign(streaming, { configured: true, selected: r.providers });
   if (patch.filter) streaming.filter = r.filter;
   if (patch.rows !== undefined) streaming.rows = r.rows ?? null;
+  if (patch.appleVia) streaming.appleVia = r.appleVia;
   return r;
 }
 

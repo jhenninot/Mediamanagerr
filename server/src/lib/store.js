@@ -47,15 +47,16 @@ export async function undismissAll(userKey, type) {
 // Abonnements streaming : clés des services cochés (null = jamais réglé) et filtre des suggestions
 export function getStreaming(userKey) {
   const u = userState(userKey);
-  return { providers: u.streaming?.providers ?? null, filter: u.streaming?.filter || 'all', rows: u.streaming?.rows ?? null };
+  return { providers: u.streaming?.providers ?? null, filter: u.streaming?.filter || 'all', rows: u.streaming?.rows ?? null, appleVia: u.streaming?.appleVia || 'direct' };
 }
 
-export function setStreaming(userKey, { providers, filter, rows }) {
+export function setStreaming(userKey, { providers, filter, rows, appleVia }) {
   const u = userState(userKey);
   u.streaming ??= {};
   if (providers !== undefined) u.streaming.providers = providers;
   if (filter !== undefined) u.streaming.filter = filter;
   if (rows !== undefined) u.streaming.rows = rows;
+  if (appleVia !== undefined) u.streaming.appleVia = appleVia;
   save();
   return getStreaming(userKey);
 }
