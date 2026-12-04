@@ -103,8 +103,8 @@ const MAX_EXTRA_PAGES = 2;
 async function loadRow(type, key, def, page, ctx) {
   let { items, totalPages } = await fetchPage(type, def, page, ctx);
   if (def.provider) {
-    // La recherche TMDB par service (discover) s'appuie sur un index qui peut être en retard sur
-    // la fiche du titre : on ne garde que ce que la fiche donne réellement disponible sur X en France.
+    // Garde-fou : la recherche TMDB par service et la fiche du titre peuvent ne pas être à jour en même
+    // temps ; on ne garde que ce que la fiche donne disponible sur X en France (variantes comprises).
     const onProvider = (i) => !i.watch || i.watch.stream.some((p) => p.key === def.provider);
     items = items.filter(onProvider);
     for (let n = 0; n < MAX_EXTRA_PAGES && items.length < MIN_ITEMS && page < totalPages; n++) {

@@ -168,7 +168,7 @@ defineExpose({ reload: load, markOwned });
             :key="item.tmdbId"
             :item="item"
             :rank="rank"
-            :badge="avail(item)"
+            :badge="avail(item, row.key)"
             :soon="soon(item)"
             @open="emit('open', item)"
             @add="emit('add', item)"
