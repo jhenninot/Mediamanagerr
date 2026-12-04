@@ -122,7 +122,8 @@ Le volume `mediamanagerr-data` (monté sur `/data`) contient les réglages (chif
 
 Chaque utilisateur active les alertes sur ses appareils (menu › **Mes alertes**) et choisit :
 « Ajouté à la bibliothèque » (Sonarr / Radarr), « Disponible sur Jellyfin », pour **tous** les titres ou seulement
-**ses ajouts et ses favoris**. Les épisodes arrivés à quelques minutes d'intervalle font une seule alerte par série.
+**ses ajouts et ses favoris**. Alerte « Fichier volumineux » (tous les titres) : seuil par épisode et par film ;
+les admins y ont un bouton « Optimiser l'espace » qui présélectionne le fichier. Les épisodes arrivés à quelques minutes d'intervalle font une seule alerte par série.
 
 - **HTTPS obligatoire** (Nginx Proxy Manager). Sur iPhone / iPad (iOS 16.4+), l'appli doit être ajoutée à l'écran d'accueil.
 - Un administrateur relie Sonarr et Radarr dans **Réglages › Alertes** (« Relier automatiquement ») : cela crée dans chacun

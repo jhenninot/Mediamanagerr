@@ -7,6 +7,7 @@ import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-alerts-'));
 process.env.ALERTS_GROUP_SECONDS = '0.05';
 process.env.ALERTS_NO_CHECK_SECONDS = '0';
+process.env.TMDB_API_KEY = ''; // pas d'appel réseau
 const { episodesLabel, availableMessage, addedMessage, recipients, handleHook, findOnJellyfin, setupArr, recordOwner, _internals } = await import('../src/alerts.js');
 const { addFavorite } = await import('../src/lib/store.js');
 
@@ -101,4 +102,34 @@ test('configuration automatique du webhook', async () => {
   assert.equal(b.onUpgrade, false);
   assert.equal(b.fields[0].value, 'http://mm:8085/hooks/arr/t');
   assert.equal(b.fields[1].value, 1);
+});
+
+test('fichier volumineux : seuils par utilisateur, tous les titres, lien Optimiser pour les admins', async () => {
+  const G = 1024 ** 3;
+  _internals.reset({
+    subs: [{ ...sub('julien'), isAdmin: true }, sub('marie'), sub('paul')],
+    prefs: { julien: { big: true, bigEpisodeGb: 3, available: false, added: false }, marie: { big: true, bigEpisodeGb: 8, available: false, added: false }, paul: { big: false, available: false, added: false } },
+  });
+  const sent = [];
+  _internals.setSender(async (s, p) => sent.push([s.user, p]));
+  const series = { id: 3, title: 'Severance', tvdbId: 1, tmdbId: 999 }; // dans les favoris de personne : ignore la portée « mine »
+  handleHook({ eventType: 'Download', series, episodes: [{ seasonNumber: 2, episodeNumber: 4 }], episodeFile: { id: 50, path: '/a', size: 6 * G, quality: 'WEBDL-2160p' } });
+  handleHook({ eventType: 'Download', series, episodes: [{ seasonNumber: 2, episodeNumber: 5 }], episodeFile: { id: 51, path: '/b', size: 5 * G } });
+  handleHook({ eventType: 'Download', series, episodes: [{ seasonNumber: 2, episodeNumber: 6 }], episodeFile: { id: 52, path: '/c', size: 1 * G } });
+  await wait(300);
+  assert.equal(sent.length, 1);
+  const [u, p] = sent[0];
+  assert.equal(u, 'julien');
+  assert.equal(p.title, '⚖ Severance · 2 épisodes volumineux');
+  assert.equal(p.body, 'S02E04 et S02E05 · 5,5 Go par épisode en moyenne (seuil 3 Go)');
+  assert.equal(p.optimize, '/?optimize=tv:50,tv:51#library');
+
+  sent.length = 0;
+  handleHook({ eventType: 'Download', movie: { id: 7, title: 'Dune', tmdbId: 1 }, movieFile: { id: 9, path: '/d', size: 62.4 * G, quality: 'Remux-2160p' } });
+  await wait(100);
+  assert.deepEqual(sent.map(([x, q]) => [x, q.title, q.body, q.optimize]), [
+    ['julien', '⚖ Dune · 62,4 Go', 'Film plus gros que votre seuil (15 Go) · Remux-2160p', '/?optimize=movie:9#library'],
+    ['marie', '⚖ Dune · 62,4 Go', 'Film plus gros que votre seuil (15 Go) · Remux-2160p', null],
+  ]);
+  _internals.setSender(null);
 });

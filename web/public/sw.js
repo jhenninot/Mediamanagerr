@@ -61,7 +61,12 @@ self.addEventListener('push', (e) => {
   } catch {
     d = { body: e.data?.text() };
   }
-  const actions = d.watch
+  const actions = d.optimize
+    ? [
+        { action: 'optimize', title: "Optimiser l'espace" },
+        { action: 'open', title: 'Voir la fiche' },
+      ]
+    : d.watch
     ? [
         { action: 'watch', title: 'Regarder' },
         { action: 'open', title: 'Voir la fiche' },
@@ -76,7 +81,7 @@ self.addEventListener('push', (e) => {
       tag: d.tag || undefined,
       renotify: !!d.tag,
       lang: 'fr',
-      data: { url: d.url || '/', watch: d.watch || null },
+      data: { url: d.url || '/', watch: d.watch || null, optimize: d.optimize || null },
       actions,
     }),
   );
@@ -84,7 +89,8 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const { url, watch } = e.notification.data || {};
+  const { watch, optimize } = e.notification.data || {};
+  const url = e.action === 'optimize' && optimize ? optimize : e.notification.data?.url;
   if (e.action === 'watch' && watch) {
     e.waitUntil(self.clients.openWindow(watch));
     return;

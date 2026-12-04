@@ -62,6 +62,8 @@ export function openFiche(value) {
   const m = /^(tv|movie):(\d+)$/.exec(value || '');
   if (m) Object.assign(ficheView, { type: m[1], id: Number(m[2]) });
 }
+/** Fichiers à présélectionner dans « Optimiser l'espace » (alerte « fichier volumineux ») */
+export const optimizePreset = reactive({ keys: [] });
 /** Recherche avancée : personnes à pré-remplir en ouvrant la page */
 export const discoverPreset = reactive({ people: [] });
 export function openDiscover(people = []) {

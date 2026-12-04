@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useBackClose } from '../backClose.js';
-import { api, notify } from '../api.js';
+import { api, notify, optimizePreset } from '../api.js';
 import LibraryModal from './LibraryModal.vue';
 import { formatBytes, duration, relDate } from '../util.js';
 import {
@@ -109,11 +109,28 @@ function openFiche(it, withEpisode = false) {
   fiche.value = { type: it.type, id: it.arrId, season, episode };
 }
 
+// Alerte « fichier volumineux » : fichiers présélectionnés
+function applyPreset() {
+  const keys = optimizePreset.keys;
+  if (!keys.length) return;
+  const found = scan.value.items.filter((i) => keys.includes(i.key));
+  if (found.length < keys.length && minGb.value > 1) {
+    minGb.value = 1; // fichier sous le seuil d'analyse : on élargit (nouvelle analyse via le watch)
+    return;
+  }
+  optimizePreset.keys = [];
+  for (const it of found) {
+    selected.add(it.key);
+    if (it.type === 'tv') open.add(`s:${it.arrId}`);
+  }
+}
+
 async function loadScan(refresh = false) {
   scanning.value = true;
   scanError.value = '';
   try {
     scan.value = await api.optimizeScan(minGb.value, refresh);
+    applyPreset();
     for (const it of scan.value.items) {
       if (!choices[it.key]) {
         const p = suggest(it);

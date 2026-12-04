@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites, personView, ficheView, openFiche } from './api.js';
+import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites, personView, ficheView, openFiche, optimizePreset } from './api.js';
 import Alerts from './components/Alerts.vue';
 import LibraryModal from './components/LibraryModal.vue';
 import PersonModal from './components/PersonModal.vue';
@@ -77,11 +77,29 @@ function openFromUrl(href) {
   const u = new URL(href, location.origin);
   const f = u.searchParams.get('fiche');
   if (f) openFiche(f);
+  presetOptimize(u.searchParams.get('optimize'));
   if (u.hash.length > 1) select(u.hash.slice(1));
 }
-const startFiche = new URLSearchParams(location.search).get('fiche');
-if (startFiche) {
-  openFiche(startFiche);
+function presetOptimize(v) {
+  const keys = (v || '').split(',').filter((k) => /^(tv|movie):\d+$/.test(k));
+  if (!keys.length) return;
+  optimizePreset.keys = keys;
+  try {
+    localStorage.setItem('mm-lib-type', 'optimize');
+  } catch {
+    /* navigation privée */
+  }
+  if (tab.value === 'library') {
+    // page déjà ouverte : on la recharge pour passer sur « Optimiser l'espace »
+    tab.value = '';
+    setTimeout(() => select('library'));
+  }
+}
+const startParams = new URLSearchParams(location.search);
+const startFiche = startParams.get('fiche');
+presetOptimize(startParams.get('optimize'));
+if (startFiche || startParams.get('optimize')) {
+  if (startFiche) openFiche(startFiche);
   history.replaceState(history.state, '', location.pathname + location.hash);
 }
 navigator.serviceWorker?.addEventListener('message', (e) => {

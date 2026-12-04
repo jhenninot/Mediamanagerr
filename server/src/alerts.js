@@ -70,7 +70,8 @@ function vapidSubject() {
   return /^https:\/\//.test(pub) && !/localhost|127\.0\.0\.1/.test(pub) ? pub : 'mailto:alertes@mediamanagerr.invalid';
 }
 
-export const DEFAULT_PREFS = { added: true, available: true, scope: 'mine' };
+export const DEFAULT_PREFS = { added: true, available: true, big: false, bigEpisodeGb: 3, bigMovieGb: 15, scope: 'mine' };
+const gb = (v, d) => (Number(v) > 0 ? Math.min(500, Math.round(Number(v) * 10) / 10) : d);
 export function getPrefs(user) {
   return { ...DEFAULT_PREFS, ...(load().prefs[user] || {}) };
 }
@@ -78,6 +79,9 @@ export function setPrefs(user, patch) {
   const p = getPrefs(user);
   if (patch.added !== undefined) p.added = !!patch.added;
   if (patch.available !== undefined) p.available = !!patch.available;
+  if (patch.big !== undefined) p.big = !!patch.big;
+  if (patch.bigEpisodeGb !== undefined) p.bigEpisodeGb = gb(patch.bigEpisodeGb, p.bigEpisodeGb);
+  if (patch.bigMovieGb !== undefined) p.bigMovieGb = gb(patch.bigMovieGb, p.bigMovieGb);
   if (patch.scope !== undefined) p.scope = patch.scope === 'all' ? 'all' : 'mine';
   load().prefs[user] = p;
   save();
@@ -115,7 +119,8 @@ export function recipients(event, item, { exclude } = {}) {
     if (u === exclude) return false;
     const p = getPrefs(u);
     if (!p[event]) return false;
-    return p.scope === 'all' || isMine(u, item);
+    // « fichier volumineux » : toujours pour tous les titres (choix de Julien)
+    return event === 'big' || p.scope === 'all' || isMine(u, item);
   });
 }
 
@@ -177,7 +182,7 @@ export function episodesLabel(eps) {
   if (list.length === 1) return code(list[0]);
   const sameSeason = list.every((e) => e.season === list[0].season);
   const contiguous = sameSeason && list.every((e, i) => !i || e.episode === list[i - 1].episode + 1);
-  if (contiguous) return `${code(list[0])} à ${code(list.at(-1))}`;
+  if (contiguous && list.length > 2) return `${code(list[0])} à ${code(list.at(-1))}`;
   if (list.length > 4) return `${list.length} épisodes (${code(list[0])} à ${code(list.at(-1))})`;
   return `${list.slice(0, -1).map(code).join(', ')} et ${code(list.at(-1))}`;
 }
@@ -198,6 +203,30 @@ export function availableMessage(item, eps) {
     return { title: `✅ ${item.title}`, body: `${code(e)}${e.title ? ` « ${e.title} »` : ''} est disponible sur Jellyfin` };
   }
   return { title: `✅ ${item.title} · ${eps.length} épisodes disponibles`, body: `${episodesLabel(eps)} sont prêts sur Jellyfin` };
+}
+
+const GIB = 1024 ** 3;
+export const fmtGb = (bytes) => `${(bytes / GIB).toLocaleString('fr-FR', { maximumFractionDigits: bytes >= 100 * GIB ? 0 : 1 })} Go`;
+const fmtSeuil = (n) => `${String(n).replace('.', ',')} Go`;
+
+/** Fichiers au-dessus du seuil de l'utilisateur (taille par épisode pour les séries) */
+export function bigFiles(prefs, item, files) {
+  const limit = (item.type === 'tv' ? prefs.bigEpisodeGb : prefs.bigMovieGb) * GIB;
+  return files.filter((f) => f.size > limit);
+}
+
+export function bigMessage(item, files, prefs) {
+  const seuil = fmtSeuil(item.type === 'tv' ? prefs.bigEpisodeGb : prefs.bigMovieGb);
+  if (item.type === 'movie') {
+    const f = files[0];
+    return { title: `⚖ ${item.title} · ${fmtGb(f.size)}`, body: `Film plus gros que votre seuil (${seuil})${f.quality ? ` · ${f.quality}` : ''}` };
+  }
+  if (files.length === 1) {
+    const f = files[0];
+    return { title: `⚖ ${item.title} · ${code(f)} · ${fmtGb(f.size)}`, body: `Épisode plus gros que votre seuil (${seuil})${f.quality ? ` · ${f.quality}` : ''}` };
+  }
+  const avg = files.reduce((n, f) => n + f.size, 0) / files.length;
+  return { title: `⚖ ${item.title} · ${files.length} épisodes volumineux`, body: `${episodesLabel(files)} · ${fmtGb(avg)} par épisode en moyenne (seuil ${seuil})` };
 }
 
 function payload(item, msg, extra = {}) {
@@ -289,6 +318,21 @@ async function onAdded(item) {
   await sendToUsers(users, payload(full, addedMessage(full, fresh ? owner.name : null), { kind: 'added' }));
 }
 
+async function sendBig(item, files) {
+  if (!files.length) return;
+  const isAdmin = new Set(load().subs.filter((x) => x.isAdmin).map((x) => x.user));
+  let full = null;
+  for (const u of recipients('big', item)) {
+    const prefs = getPrefs(u);
+    const over = bigFiles(prefs, item, files);
+    if (!over.length) continue;
+    full ??= await enrich(item);
+    const keys = [...new Set(over.map((f) => f.key).filter(Boolean))];
+    const optimize = isAdmin.has(u) && keys.length ? `/?optimize=${keys.join(',')}#library` : null;
+    await sendToUsers([u], payload(full, bigMessage(full, over, prefs), { kind: 'big', optimize }));
+  }
+}
+
 const pending = new Map(); // série → { item, eps: Map, paths: Set, timer, firstAt }
 
 async function flushAvailable(key) {
@@ -296,6 +340,7 @@ async function flushAvailable(key) {
   pending.delete(key);
   if (!p) return;
   const eps = [...p.eps.values()];
+  await sendBig(p.item, [...p.files.values()]).catch((e) => console.warn(`[alertes] fichier volumineux : ${e.message}`));
   const res = await waitForJellyfin(p.item, eps, [...p.paths]);
   // épisodes encore absents à la fin de l'attente : on n'annonce que ceux qui sont là
   const shown = res.found === false && res.missing?.length && res.missing.length < eps.length ? eps.filter((e) => !res.missing.includes(e)) : eps;
@@ -306,15 +351,16 @@ async function flushAvailable(key) {
   await sendToUsers(users, payload(full, availableMessage(full, shown), { kind: 'available', watch }));
 }
 
-function onImported(item, eps, path) {
+function onImported(item, eps, path, files = []) {
   const key = `${item.type}:${item.arrId || item.tmdbId}`;
   let p = pending.get(key);
   if (!p) {
-    p = { item, eps: new Map(), paths: new Set(), firstAt: Date.now(), timer: null };
+    p = { item, eps: new Map(), files: new Map(), paths: new Set(), firstAt: Date.now(), timer: null };
     pending.set(key, p);
   }
   for (const e of eps) p.eps.set(`${e.season}:${e.episode}`, e);
   if (path) p.paths.add(path);
+  for (const f of files) p.files.set(f.key || `${f.season}:${f.episode}`, f);
   clearTimeout(p.timer);
   const wait = item.type === 'movie' ? 0 : Math.max(0, Math.min(GROUP_MS, p.firstAt + GROUP_MAX_MS - Date.now()));
   p.timer = setTimeout(() => flushAvailable(key).catch((e) => console.warn(`[alertes] ${e.message}`)), wait);
@@ -353,8 +399,17 @@ export function handleHook(body) {
   if (event === 'Download') {
     if (body.isUpgrade) return { ignored: 'upgrade' };
     const eps = (body.episodes || []).map((e) => ({ season: e.seasonNumber, episode: e.episodeNumber, title: e.title || '' }));
-    const path = body.episodeFile?.path || body.movieFile?.path || null;
-    onImported(item, eps, path);
+    const file = body.episodeFile || body.movieFile || null;
+    const path = file?.path || null;
+    // taille par épisode (un fichier peut contenir plusieurs épisodes)
+    const files = [];
+    if (file?.size) {
+      const quality = typeof file.quality === 'string' ? file.quality : file.quality?.quality?.name || '';
+      const key = file.id ? `${item.type}:${file.id}` : null;
+      if (item.type === 'movie') files.push({ size: file.size, quality, key });
+      else for (const e of eps) files.push({ ...e, size: file.size / Math.max(1, eps.length), quality, key });
+    }
+    onImported(item, eps, path, files);
     return { imported: item.title, episodes: eps.length };
   }
   return { ignored: event };
@@ -405,6 +460,7 @@ alertsApi.post('/subscribe', (req, res) => {
     keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) },
     user: req.user.key,
     userName: req.user.name,
+    isAdmin: !!req.user.isAdmin,
     label: deviceLabel(req.get('user-agent')),
     createdAt: Date.now(),
     lastAt: null,

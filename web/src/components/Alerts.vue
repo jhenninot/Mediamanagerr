@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { api, notify } from '../api.js';
 import { unsupportedReason, enablePush, disablePush, currentSubscription, currentDeviceId } from '../push.js';
-import { BellRing, Plus, Play, Smartphone, Monitor, Tablet, Share, SquarePlus, TriangleAlert, Send } from 'lucide-vue-next';
+import { BellRing, Plus, Play, Scale, Smartphone, Monitor, Tablet, Share, SquarePlus, TriangleAlert, Send } from 'lucide-vue-next';
 
 const data = ref(null);
 const error = ref('');
@@ -139,13 +139,26 @@ const ago = (t) => {
           <span class="tg" :class="{ on: data.prefs.available }"></span>
         </button>
 
+        <div class="card big" :class="{ open: data.prefs.big }">
+          <button class="row ev plain" :aria-pressed="data.prefs.big" @click="setPref({ big: !data.prefs.big })">
+            <span class="ic heavy"><Scale /></span>
+            <span class="grow"><b>Fichier volumineux</b><span class="muted small">Un téléchargement terminé dépasse la taille choisie (tous les titres)</span></span>
+            <span class="tg" :class="{ on: data.prefs.big }"></span>
+          </button>
+          <div v-if="data.prefs.big" class="sizes">
+            <label class="row"><span class="grow">📺 Par épisode, au-delà de</span><input type="number" min="0.1" step="0.5" :value="data.prefs.bigEpisodeGb" @change="setPref({ bigEpisodeGb: Number($event.target.value) })" /><span class="muted">Go</span></label>
+            <label class="row"><span class="grow">🎬 Par film, au-delà de</span><input type="number" min="0.1" step="1" :value="data.prefs.bigMovieGb" @change="setPref({ bigMovieGb: Number($event.target.value) })" /><span class="muted">Go</span></label>
+            <p class="muted small">Repères : un épisode 1080p fait souvent 1 à 3 Go, un film 1080p 8 à 15 Go, un film 4K 40 à 70 Go.</p>
+          </div>
+        </div>
+
         <div class="lbl">POUR QUELS TITRES ?</div>
         <div class="seg" role="radiogroup">
           <button role="radio" :aria-checked="data.prefs.scope === 'all'" :class="{ on: data.prefs.scope === 'all' }" @click="setPref({ scope: 'all' })">Tous</button>
           <button role="radio" :aria-checked="data.prefs.scope === 'mine'" :class="{ on: data.prefs.scope === 'mine' }" @click="setPref({ scope: 'mine' })">Mes ajouts et mes favoris</button>
         </div>
         <p class="muted small">
-          « Mes ajouts » : les titres que vous avez ajoutés depuis Mediamanagerr. Les épisodes arrivés à quelques minutes d'intervalle sont réunis en une seule alerte par série.
+          (Ne concerne pas « Fichier volumineux ».) « Mes ajouts » : les titres que vous avez ajoutés depuis Mediamanagerr. Les épisodes arrivés à quelques minutes d'intervalle sont réunis en une seule alerte par série.
           Vous ne recevez pas l'alerte « ajouté » pour vos propres ajouts.
         </p>
         <button class="test" :disabled="!data.devices.length || busy === 'test'" @click="test"><Send /> Envoyer une alerte de test</button>
@@ -194,6 +207,14 @@ h1 { font-size: 22px; margin: 20px 0 6px; }
 .ic { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; flex: none; }
 .ic .lucide { margin: 0; }
 .ic.add { background: #1d2547; color: #9db8ff; }
+.ic.heavy { background: #3d2a12; color: #ffb36b; }
+.big.open { border: 1px solid #5a4410; }
+.plain { background: none; padding: 0; width: 100%; text-align: left; color: var(--text); }
+.plain:hover { filter: none; }
+.sizes { border-top: 1px solid #2a2e38; margin-top: 12px; padding-top: 10px; }
+.sizes label { font-size: 14px; margin-bottom: 8px; }
+.sizes input { width: 80px; text-align: right; }
+.sizes p { margin: 4px 0 0; }
 .ic.avail { background: #123d2b; color: var(--ok); }
 .tg { width: 44px; height: 26px; border-radius: 99px; background: #3a3f4d; position: relative; flex: none; transition: background .15s; }
 .tg::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #cfd3dc; transition: left .15s; }
