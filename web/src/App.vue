@@ -14,7 +14,8 @@ import Calendar from './components/Calendar.vue';
 import Activity from './components/Activity.vue';
 import Settings from './components/Settings.vue';
 import { tv, setTv, nextZoom } from './tv.js';
-import { Search, Monitor, Server, ZoomIn } from 'lucide-vue-next';
+import { Search, Monitor, Server, ZoomIn, RotateCw } from 'lucide-vue-next';
+const reload = () => location.reload();
 // pont fourni par l'appli Android TV
 const bridge = window.MediamanagerrTV || null;
 
@@ -109,6 +110,7 @@ async function logout() {
       <button v-for="t in railTop" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span><span v-if="t.key === 'favorites' && favorites.alerts" class="alert-dot"></span></button>
       <span class="grow"></span>
       <button v-for="t in railBottom" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span></button>
+      <button @click="reload"><RotateCw /><span class="lbl">Recharger l'appli</span></button>
       <button @click="nextZoom"><ZoomIn /><span class="lbl">Taille d'affichage : {{ tv.zoom }} %</span></button>
       <button v-if="!tv.app" @click="toggleTv"><Monitor /><span class="lbl">Quitter le mode TV</span></button>
       <button v-else-if="bridge" @click="bridge.changeServer()"><Server /><span class="lbl">Changer de serveur</span></button>
