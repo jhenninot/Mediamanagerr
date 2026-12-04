@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-alerts-'));
+process.env.ALERTS_GROUP_SECONDS = '0.05';
+process.env.ALERTS_NO_CHECK_SECONDS = '0';
+const { episodesLabel, availableMessage, addedMessage, recipients, handleHook, findOnJellyfin, setupArr, recordOwner, _internals } = await import('../src/alerts.js');
+const { addFavorite } = await import('../src/lib/store.js');
+
+const sub = (user) => ({ endpoint: `https://push.example/${user}`, keys: { p256dh: 'x', auth: 'y' }, user, userName: user, label: 'Android · Chrome' });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('libellés des épisodes', () => {
+  const e = (season, episode) => ({ season, episode });
+  assert.equal(episodesLabel([e(2, 5)]), 'S02E05');
+  assert.equal(episodesLabel([e(2, 6), e(2, 4), e(2, 5)]), 'S02E04 à S02E06');
+  assert.equal(episodesLabel([e(1, 9), e(2, 1), e(2, 3)]), 'S01E09, S02E01 et S02E03');
+  assert.equal(episodesLabel([e(1, 1), e(1, 3), e(1, 5), e(2, 1), e(2, 4)]), '5 épisodes (S01E01 à S02E04)');
+});
+
+test('messages', () => {
+  assert.deepEqual(availableMessage({ type: 'movie', title: 'Dune' }), { title: '✅ Dune', body: 'Film disponible sur Jellyfin' });
+  assert.equal(availableMessage({ type: 'tv', title: 'Severance' }, [{ season: 2, episode: 5, title: 'Trojan' }]).body, 'S02E05 « Trojan » est disponible sur Jellyfin');
+  assert.equal(availableMessage({ type: 'tv', title: 'Severance' }, [{ season: 2, episode: 4 }, { season: 2, episode: 5 }]).title, '✅ Severance · 2 épisodes disponibles');
+  assert.deepEqual(addedMessage({ type: 'tv', title: 'The Bear', year: 2022 }, 'Marie'), { title: '➕ The Bear (2022)', body: 'Série ajoutée à Sonarr par Marie' });
+});
+
+test('destinataires : portée, ajouts, favoris, auteur exclu', () => {
+  _internals.reset({ subs: [sub('julien'), sub('marie'), sub('paul')], prefs: { julien: { scope: 'all' }, marie: { scope: 'mine' }, paul: { scope: 'mine', available: false } } });
+  const item = { type: 'movie', tmdbId: 42 };
+  assert.deepEqual(recipients('available', item), ['julien']);
+  recordOwner({ key: 'marie', name: 'Marie' }, 'movie', 42);
+  assert.deepEqual(recipients('available', item), ['julien', 'marie']);
+  assert.deepEqual(recipients('added', item, { exclude: 'marie' }), ['julien']);
+  addFavorite('paul', { type: 'movie', tmdbId: 42, title: 'x' });
+  assert.deepEqual(recipients('added', item), ['julien', 'marie', 'paul']);
+  assert.deepEqual(recipients('available', item), ['julien', 'marie']); // paul a coupé « disponible »
+});
+
+test('webhooks : ajout, import regroupé, mise à niveau ignorée', async () => {
+  _internals.reset({ subs: [sub('julien')], prefs: { julien: { scope: 'all' } } });
+  const sent = [];
+  _internals.setSender(async (s, p) => sent.push(p));
+  assert.deepEqual(handleHook({ eventType: 'Test', instanceName: 'Sonarr' }), { ignored: 'Test' });
+  assert.ok(_internals.state().hooks.sonarr);
+
+  handleHook({ eventType: 'MovieAdded', movie: { id: 7, title: 'Dune', year: 2024, tmdbId: 1 } });
+  const series = { id: 3, title: 'Severance', tvdbId: 371980, tmdbId: 95396 };
+  for (const n of [4, 5, 6]) handleHook({ eventType: 'Download', series, episodes: [{ seasonNumber: 2, episodeNumber: n }], episodeFile: { path: `/tv/S02E0${n}.mkv` } });
+  assert.deepEqual(handleHook({ eventType: 'Download', isUpgrade: true, movie: { id: 7, title: 'Dune', tmdbId: 1 } }), { ignored: 'upgrade' });
+  await wait(300);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].title, '➕ Dune (2024)');
+  assert.equal(sent[1].title, '✅ Severance · 3 épisodes disponibles');
+  assert.equal(sent[1].body, 'S02E04 à S02E06 sont prêts sur Jellyfin');
+  assert.equal(sent[1].url, '/?fiche=tv:3');
+  _internals.setSender(null);
+});
+
+test('abonnement expiré retiré', async () => {
+  _internals.reset({ subs: [sub('julien')], prefs: {} });
+  _internals.setSender(async () => {
+    throw Object.assign(new Error('gone'), { statusCode: 410 });
+  });
+  const { sendToUsers } = await import('../src/alerts.js');
+  await sendToUsers(['julien'], { title: 't' });
+  assert.equal(_internals.state().subs.length, 0);
+  _internals.setSender(null);
+});
+
+test('présence sur Jellyfin (film, épisodes)', async () => {
+  const call = async (_p, q) => {
+    if (q.IncludeItemTypes === 'Movie') return { Items: [{ Id: 'm1', ProviderIds: { Tmdb: '1' } }] };
+    if (q.IncludeItemTypes === 'Series') return { Items: [{ Id: 's1', ProviderIds: { Tvdb: '371980' } }] };
+    return { Items: [{ ParentIndexNumber: 2, IndexNumber: 4, IndexNumberEnd: 5 }] };
+  };
+  assert.deepEqual(await findOnJellyfin({ type: 'movie', tmdbId: 1 }, [], call), { found: true, jellyfinId: 'm1', missing: [] });
+  const r = await findOnJellyfin({ type: 'tv', tvdbId: 371980 }, [{ season: 2, episode: 5 }, { season: 2, episode: 6 }], call);
+  assert.equal(r.found, false);
+  assert.deepEqual(r.missing, [{ season: 2, episode: 6 }]);
+});
+
+test('configuration automatique du webhook', async () => {
+  const calls = [];
+  const client = {
+    get: async (p) =>
+      p === '/notification/schema'
+        ? [{ implementation: 'Webhook', onGrab: false, onDownload: false, onUpgrade: false, onSeriesAdd: false, fields: [{ name: 'url', value: '' }, { name: 'method', value: 2 }] }]
+        : [],
+    post: async (p, b) => calls.push(['post', p, b]),
+    put: async (p, b) => calls.push(['put', p, b]),
+  };
+  assert.equal(await setupArr(client, 'http://mm:8085/hooks/arr/t', 'onSeriesAdd'), 'créée');
+  const b = calls[0][2];
+  assert.equal(b.name, 'Mediamanagerr');
+  assert.equal(b.onDownload, true);
+  assert.equal(b.onSeriesAdd, true);
+  assert.equal(b.onUpgrade, false);
+  assert.equal(b.fields[0].value, 'http://mm:8085/hooks/arr/t');
+  assert.equal(b.fields[1].value, 1);
+});

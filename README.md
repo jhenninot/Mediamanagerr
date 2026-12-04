@@ -118,6 +118,21 @@ Les URL doivent être joignables **depuis le conteneur** : utilisez les IP local
 
 Le volume `mediamanagerr-data` (monté sur `/data`) contient les réglages (chiffrés), les sessions et les titres écartés : sauvegardez-le.
 
+## Alertes (notifications push)
+
+Chaque utilisateur active les alertes sur ses appareils (menu › **Mes alertes**) et choisit :
+« Ajouté à la bibliothèque » (Sonarr / Radarr), « Disponible sur Jellyfin », pour **tous** les titres ou seulement
+**ses ajouts et ses favoris**. Les épisodes arrivés à quelques minutes d'intervalle font une seule alerte par série.
+
+- **HTTPS obligatoire** (Nginx Proxy Manager). Sur iPhone / iPad (iOS 16.4+), l'appli doit être ajoutée à l'écran d'accueil.
+- Un administrateur relie Sonarr et Radarr dans **Réglages › Alertes** (« Relier automatiquement ») : cela crée dans chacun
+  une connexion *Webhook* « Mediamanagerr » (On Series Add / On Movie Added + On File Import) vers `/hooks/arr/<clé>`.
+  Donnez l'adresse interne de Mediamanagerr (ex. `http://ip-du-serveur-docker:8085`).
+- Avec la **clé API Jellyfin**, Mediamanagerr signale le fichier à Jellyfin et attend qu'il y soit visible avant d'envoyer
+  l'alerte « disponible » (15 min au plus). Sans elle, l'alerte part une minute après l'import.
+- Web Push standard : les clés VAPID sont générées au premier démarrage dans `/data/alerts.json`. `VAPID_SUBJECT`
+  (facultatif) : adresse de contact `mailto:` ou `https://`.
+
 ## Images
 
 Les affiches, fonds et logos TMDB passent par le serveur (`/api/img/…`) et sont mis en cache dans `DATA_DIR/cache/tmdb` (environ 4 000 images au plus) : le navigateur ne contacte jamais `image.tmdb.org`, ce qui évite les soucis de bloqueurs, de DNS filtrant ou de limite de débit.

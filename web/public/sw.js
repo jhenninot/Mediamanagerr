@@ -1,6 +1,6 @@
 // Service worker Mediamanagerr : rend l'appli installable et accélère son ouverture.
 // Les données (/api) ne sont jamais mises en cache : elles viennent toujours du serveur.
-const VERSION = 'mm-v2';
+const VERSION = 'mm-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -51,4 +51,53 @@ self.addEventListener('fetch', (e) => {
       ),
     );
   }
+});
+
+// ─── Alertes push ───
+self.addEventListener('push', (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch {
+    d = { body: e.data?.text() };
+  }
+  const actions = d.watch
+    ? [
+        { action: 'watch', title: 'Regarder' },
+        { action: 'open', title: 'Voir la fiche' },
+      ]
+    : [];
+  e.waitUntil(
+    self.registration.showNotification(d.title || 'Mediamanagerr', {
+      body: d.body || '',
+      icon: d.icon || '/icons/icon-192.png',
+      badge: '/icons/badge-96.png',
+      image: d.image || undefined,
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      lang: 'fr',
+      data: { url: d.url || '/', watch: d.watch || null },
+      actions,
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { url, watch } = e.notification.data || {};
+  if (e.action === 'watch' && watch) {
+    e.waitUntil(self.clients.openWindow(watch));
+    return;
+  }
+  const target = new URL(url || '/', location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const win = list.find((c) => new URL(c.url).origin === location.origin);
+      if (win) {
+        win.postMessage({ type: 'mm-open', url: target });
+        return win.focus();
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
 });

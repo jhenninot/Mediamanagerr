@@ -34,6 +34,7 @@ import { status as optimizeStatus, enqueue, jobAction, clearFinished, preview, p
 import { detectEncoders, encoderLabel } from './optimize/engine.js';
 import { localPath } from './optimize/scan.js';
 import { checkFolder } from './optimize/queue.js';
+import { alertsApi, recordOwner } from './alerts.js';
 import { listFavorites, favoritesSummary, addToFavorites, removeFromFavorites, updateFavPrefs } from './favorites.js';
 
 export const api = Router();
@@ -243,7 +244,16 @@ api.post(
     const key = type === 'movie' ? 'radarr' : 'sonarr';
     if (isConfigured[key] && !isConfigured[key]()) return res.status(400).json({ error: `${key} n'est pas configuré` });
     const { rootFolderPath, qualityProfileId, monitor, search } = req.body || {};
-    const result = await (type === 'movie' ? radarr : sonarr).add(id, { rootFolderPath, qualityProfileId, monitor, search });
+    // auteur de l'ajout, pour les alertes « mes ajouts » (enregistré avant : le webhook peut arriver avant la réponse)
+    const forget = recordOwner(req.user, type, id);
+    let result;
+    try {
+      result = await (type === 'movie' ? radarr : sonarr).add(id, { rootFolderPath, qualityProfileId, monitor, search });
+    } catch (e) {
+      forget();
+      throw e;
+    }
+    if (result.already) forget();
     console.log(`[api] ${req.user.name} a ajouté « ${result.title} » à ${key}`);
     dropFromCache(req.user, type, id, { allUsers: true });
     invalidateLibraries();
@@ -489,6 +499,9 @@ api.post(
   requireAdmin,
   wrap(async (_req, res) => res.json(await detectEncoders(true))),
 );
+
+// Alertes push : abonnements, préférences, réglages des webhooks
+api.use('/alerts', alertsApi);
 
 api.get('/admin/settings', requireAdmin, (_req, res) => res.json(publicSettings()));
 

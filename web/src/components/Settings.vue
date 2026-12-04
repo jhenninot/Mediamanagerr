@@ -1,4 +1,5 @@
 <script setup>
+import AlertsAdmin from './AlertsAdmin.vue';
 import { ref, reactive, onMounted } from 'vue';
 import { api } from '../api.js';
 import { TriangleAlert, CircleCheck } from 'lucide-vue-next';
@@ -11,7 +12,7 @@ const sections = [
     help: "Sert aussi à la connexion. Si l'URL enregistrée ne répond plus, JELLYFIN_URL du fichier .env est utilisée en secours.",
     fields: [
       { key: 'url', label: 'URL', placeholder: 'http://192.168.1.10:8096' },
-      { key: 'apiKey', label: 'Clé API (facultative)', secret: true, help: "Uniquement pour le test de connexion ; l'historique est lu avec le compte de chacun." },
+      { key: 'apiKey', label: 'Clé API (facultative)', secret: true, help: "Pour le test de connexion, la pause des conversions et la vérification des alertes « disponible » ; l'historique est lu avec le compte de chacun." },
       { key: 'publicUrl', label: 'URL publique (facultative)', placeholder: 'https://jellyfin.mondomaine.fr', help: "Adresse ouverte par « Regarder dans Jellyfin » depuis vos favoris. Vide = l'URL ci-dessus." },
     ],
   },
@@ -245,6 +246,7 @@ async function save(section, clearSecret) {
         <button class="primary" :disabled="saving === s.key">{{ saving === s.key ? 'Test…' : 'Enregistrer et tester' }}</button>
       </div>
     </form>
+    <AlertsAdmin v-if="current" />
   </section>
 </template>
 
