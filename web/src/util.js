@@ -86,3 +86,6 @@ export function avatarStyle(id) {
   const [a, b] = AVATARS[h % AVATARS.length];
   return { background: `linear-gradient(135deg, ${a}, ${b})` };
 }
+
+/** « Sur mes services » : sur un de mes abonnements streaming, ou déjà dans Jellyfin */
+export const onMyServices = (item, mine) => !!(item.inJellyfin || item.jellyfin || item.watch?.stream?.some((p) => mine.has(p.key)));

@@ -63,14 +63,14 @@ const byKind = computed(() => live.value.filter((i) => kind.value === 'all' || i
 const counts = computed(() => {
   const l = byKind.value;
   return {
-    mine: l.filter((i) => onMine(i).length).length,
+    mine: l.filter((i) => onMine(i).length || i.jellyfin).length,
     jellyfin: l.filter((i) => i.jellyfin).length,
     arr: l.filter((i) => i.arr).length,
     todo: l.filter(isTodo).length,
     seen: l.filter((i) => i.seen).length,
   };
 });
-const tests = { mine: (i) => onMine(i).length, jellyfin: (i) => i.jellyfin, arr: (i) => i.arr, todo: isTodo, seen: (i) => i.seen };
+const tests = { mine: (i) => onMine(i).length || i.jellyfin, jellyfin: (i) => i.jellyfin, arr: (i) => i.arr, todo: isTodo, seen: (i) => i.seen };
 const items = computed(() => {
   let l = byKind.value;
   if (filter.value) l = l.filter(tests[filter.value]);

@@ -2,7 +2,7 @@ import { config, isConfigured } from './config.js';
 import { tmdb, IMG } from './services/tmdb.js';
 import { formatItem } from './recommender.js';
 import { watchInfo, providerCatalog, streamingSettings } from './streaming.js';
-import { ownedMap } from './suggestions.js';
+import { ownedMap, ownership } from './suggestions.js';
 
 // Écran « Populaires en France » : rangées construites à partir des listes et de la découverte TMDB
 
@@ -102,6 +102,7 @@ async function fetchPage(type, def, page, ctx) {
   items.forEach((i, n) => {
     i.watch = watch[n];
     i.owned = ctx.owned.get(i.tmdbId) || null;
+    i.inJellyfin = ctx.jellyfin.has(i.tmdbId); // Jellyfin compte comme un de « mes services »
     i.date = results[n].release_date || results[n].first_air_date || null;
   });
   return { items, totalPages: Math.min(r.total_pages || 1, 20) };
@@ -129,8 +130,9 @@ async function loadRow(type, key, def, page, ctx) {
 }
 
 async function context(type, user) {
-  const [genres, owned] = await Promise.all([genreNames(type), ownedMap(type, user).catch(() => new Map())]);
-  return { genres, owned };
+  const [genres, owned, own] = await Promise.all([genreNames(type), ownedMap(type, user).catch(() => new Map()), ownership(type, user).catch(() => new Map())]);
+  const jellyfin = new Set([...own].filter(([, o]) => o.jellyfinId).map(([id]) => id));
+  return { genres, owned, jellyfin };
 }
 
 function checkTmdb() {

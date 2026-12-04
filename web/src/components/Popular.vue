@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { onMyServices } from '../util.js';
 import { useBackClose } from '../backClose.js';
 import { api, session, streaming, saveStreaming } from '../api.js';
 import RowsPanel from './RowsPanel.vue';
@@ -62,7 +63,7 @@ watch(
   },
 );
 
-const onMine = (i) => !!i.watch?.stream?.some((p) => props.mine.has(p.key));
+const onMine = (i) => onMyServices(i, props.mine);
 /** Garde le rang d'origine, puis applique « Masquer ce que j'ai déjà » et le filtre « Mes services » */
 function visible(row, limit) {
   let list = row.items.map((item, n) => ({ item, rank: row.rank ? (row.page - 1) * 20 + n + 1 : null }));

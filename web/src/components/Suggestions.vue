@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { onMyServices as isOnMyServices } from '../util.js';
 import { api, streaming, loadStreaming, saveStreaming } from '../api.js';
 import SuggestionCard from './SuggestionCard.vue';
 import AddDialog from './AddDialog.vue';
@@ -65,7 +66,7 @@ onMounted(() => {
 
 // ─── Mes abonnements streaming ───
 const mine = computed(() => new Set(streaming.selected));
-const onMyServices = (i) => !!i.watch?.stream?.some((p) => mine.value.has(p.key));
+const onMyServices = (i) => isOnMyServices(i, mine.value);
 const hiddenByStreaming = computed(() => {
   if (streaming.filter === 'all') return 0;
   const all = data.value?.items || [];

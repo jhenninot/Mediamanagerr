@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { availBadge } from '../util.js';
+import { availBadge, onMyServices } from '../util.js';
 import { streaming } from '../api.js';
 import TvHero from './TvHero.vue';
 import PosterTile from './PosterTile.vue';
@@ -9,7 +9,7 @@ import PosterTile from './PosterTile.vue';
 const props = defineProps({ items: { type: Array, default: () => [] }, type: String, mine: { type: Set, default: () => new Set() }, loading: Boolean });
 const emit = defineEmits(['open', 'add']);
 
-const onMine = (i) => !!i.watch?.stream?.some((p) => props.mine.has(p.key));
+const onMine = (i) => onMyServices(i, props.mine);
 const rows = computed(() => {
   const all = props.items;
   const out = [{ key: 'top', title: 'Sélection pour vous', items: all.slice(0, 20) }];
