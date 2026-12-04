@@ -148,6 +148,13 @@ function onKey(e) {
     return;
   }
 
+  // Retour arrière (clavier) = touche Retour de la télécommande : ferme la fiche / pop-up ouverte
+  if (e.key === 'Backspace' && !(active && (isTextField(active) || active.isContentEditable))) {
+    e.preventDefault();
+    if (window.history.state?.mmModal) window.history.back();
+    return;
+  }
+
   const dir = DIRS[e.key];
   if (!dir) return;
   // dans un champ texte, gauche / droite déplacent le curseur sauf aux extrémités
