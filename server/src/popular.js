@@ -1,7 +1,7 @@
 import { config, isConfigured } from './config.js';
 import { tmdb, IMG } from './services/tmdb.js';
 import { formatItem } from './recommender.js';
-import { watchInfo, providerCatalog, streamingSettings } from './streaming.js';
+import { watchInfo, providerCatalog, streamingSettings, providerKey } from './streaming.js';
 import { ownedMap, ownership } from './suggestions.js';
 
 // Écran « Populaires en France » : rangées construites à partir des listes et de la découverte TMDB
@@ -29,7 +29,7 @@ const GENRES = {
   ],
 };
 // Grands services proposés dans Explorer quand on n'y est pas abonné
-const BIG = ['netflix', 'amazon prime video', 'disney plus', 'canal+', 'apple tv', 'max', 'paramount plus', 'france tv', 'arte'];
+const BIG = ['netflix', 'amazon prime video', 'disney plus', 'canal+', 'apple tv', 'hbo max', 'paramount plus', 'france tv', 'arte'].map(providerKey);
 
 // Rangées « Populaire sur X » sur l'accueil (les autres services cochés vont dans Explorer)
 const MAX_HOME_PROVIDERS = 6;

@@ -7,6 +7,7 @@ import { loadSettings, onSettingsChange } from './settings.js';
 import { authRoutes, csrfGuard, initAuth } from './auth.js';
 import { tvRoutes, initTvAuth } from './tvauth.js';
 import { api } from './routes.js';
+import { hookRoutes, initAlerts } from './alerts.js';
 import { invalidate } from './suggestions.js';
 import { qbittorrent } from './services/qbittorrent.js';
 import { startWorker } from './optimize/queue.js';
@@ -15,6 +16,7 @@ import { detectEncoders } from './optimize/engine.js';
 loadSettings();
 initAuth();
 initTvAuth();
+initAlerts();
 onSettingsChange((sections) => {
   invalidate(); // les suggestions de tout le monde seront recalculées
   if (sections.includes('qbittorrent')) qbittorrent.resetSession();
@@ -25,6 +27,8 @@ const app = express();
 app.disable('x-powered-by');
 // Derrière Nginx Proxy Manager : on fait confiance à X-Forwarded-For / -Proto
 app.set('trust proxy', process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal');
+// Webhooks Sonarr / Radarr (alertes) : avant le décodage JSON général, qui limite la taille
+app.use('/hooks', hookRoutes);
 app.use(express.json({ limit: '100kb' }));
 app.use((_req, res, next) => {
   res.set({

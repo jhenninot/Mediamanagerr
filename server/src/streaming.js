@@ -1,19 +1,26 @@
 import { config } from './config.js';
 import { tmdb, IMG } from './services/tmdb.js';
 import { limiter } from './lib/http.js';
-import { getStreaming, setStreaming } from './lib/store.js';
+import { getStreaming as readStreaming, setStreaming } from './lib/store.js';
 
 // Services gratuits (avec ou sans pub) : cochés d'office tant que l'utilisateur n'a rien réglé
 const FREE = /france\.?\s?tv|arte|tf1|m6\+|6play|pluto|samsung tv plus|molotov|auvio|tv5monde|rakuten tv|plex|tubi/i;
 // Boutiques de location/achat (pas d'abonnement) : non proposées
 const STORE = /^(apple tv|google play movies|microsoft store|youtube|amazon video|itunes|orange vod|bbox vod|canal vod|sfr play vod|universcine)$/i;
-// Variantes d'un même service (« Netflix basic with Ads », « OCS Amazon Channel »…)
-const VARIANT = /\s+(?:(?:basic|standard)\s+)?with ads$|\s+(?:amazon|apple tv|roku premium)\s+channel$/i;
+// Variantes d'un même service (« Netflix basic with Ads », « OCS Amazon Channel », « Paramount Plus Premium »…)
+const VARIANT = /\s+(?:(?:basic|standard)\s+)?with ads$|\s+(?:amazon|apple tv|roku premium)\s+channel$|(?<=(?:\+|\splus))\s+(?:premium|basic|essential|standard)$/i;
 
-/** Clé commune à toutes les variantes d'un service */
+/** Nom d'un service sans sa variante (« Paramount Plus Premium » → « Paramount Plus ») */
+export const providerName = (name) => {
+  let n = String(name || '').replace(/\s+/g, ' ').trim();
+  for (let prev; prev !== n; ) [prev, n] = [n, n.replace(VARIANT, '').trim()];
+  return n;
+};
+
+/** Clé commune à toutes les variantes d'un service (« Paramount+ » = « Paramount Plus ») */
 export const providerKey = (name) => {
-  const k = String(name || '').replace(VARIANT, '').trim().toLowerCase();
-  return /^apple tv(\+| plus)$/.test(k) ? 'apple tv' : k; // Apple TV+ s'appelle désormais Apple TV
+  const k = providerName(name).toLowerCase().replace(/\s+plus$/, '+');
+  return k === 'apple tv+' ? 'apple tv' : k; // Apple TV+ s'appelle désormais Apple TV
 };
 // Identifiant TMDB de l'abonnement Apple TV (ex-Apple TV+), à ne pas confondre avec la boutique de location
 const APPLE_SUB = 350;
@@ -21,6 +28,13 @@ const logo = (p) => (p ? `${IMG}w92${p}` : null);
 const FILTERS = ['all', 'off', 'on'];
 // Rangées « Populaire sur… » qu'un utilisateur peut afficher sur l'accueil
 export const MAX_ROWS = 8;
+
+// Réglages enregistrés, clés ramenées à la forme actuelle (« paramount plus » → « paramount+ »)
+const keys = (list) => list && [...new Set(list.map(providerKey).filter(Boolean))];
+function getStreaming(userKey) {
+  const s = readStreaming(userKey);
+  return { ...s, providers: keys(s.providers), rows: keys(s.rows) };
+}
 
 /** Services proposés en France (films + séries), dédoublonnés, par popularité */
 export async function providerCatalog() {
@@ -31,10 +45,10 @@ export async function providerCatalog() {
     if (STORE.test(p.provider_name) && p.provider_id !== APPLE_SUB) continue;
     const key = providerKey(p.provider_name);
     const priority = p.display_priorities?.[region] ?? p.display_priority ?? 999;
-    const variant = VARIANT.test(p.provider_name);
+    const variant = providerName(p.provider_name) !== p.provider_name;
     const cur = map.get(key);
     if (!cur) {
-      map.set(key, { key, ids: [p.provider_id], name: variant ? p.provider_name.replace(VARIANT, '') : p.provider_name, logo: logo(p.logo_path), priority, free: FREE.test(p.provider_name) });
+      map.set(key, { key, ids: [p.provider_id], name: providerName(p.provider_name), logo: logo(p.logo_path), priority, free: FREE.test(p.provider_name) });
     } else {
       if (!cur.ids.includes(p.provider_id)) cur.ids.push(p.provider_id);
       cur.priority = Math.min(cur.priority, priority);
@@ -74,7 +88,8 @@ export function updateStreaming(user, body = {}) {
     if (!FILTERS.includes(body.filter)) throw Object.assign(new Error('filtre inconnu'), { status: 400 });
     patch.filter = body.filter;
   }
-  return setStreaming(user.key, patch);
+  setStreaming(user.key, patch);
+  return getStreaming(user.key);
 }
 
 const limit = limiter(8);
@@ -89,7 +104,7 @@ export async function watchInfo(type, tmdbId) {
     for (const [kind, list] of [['flatrate', fr.flatrate], ['free', fr.free], ['ads', fr.ads]]) {
       for (const p of list || []) {
         const key = providerKey(p.provider_name);
-        if (!stream.has(key)) stream.set(key, { key, name: p.provider_name.replace(VARIANT, ''), logo: logo(p.logo_path), free: kind !== 'flatrate' });
+        if (!stream.has(key)) stream.set(key, { key, name: providerName(p.provider_name), logo: logo(p.logo_path), free: kind !== 'flatrate' });
       }
     }
     return { link: fr.link || null, stream: [...stream.values()], rent: !!(fr.rent?.length || fr.buy?.length) };

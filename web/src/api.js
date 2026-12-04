@@ -56,6 +56,14 @@ export async function toggleFollow(id, name) {
 /** Page d'une personne, ouverte depuis n'importe où (recherche, fiche, favoris…) */
 export const personView = reactive({ id: null });
 export const openPerson = (id) => (personView.id = Number(id) || null);
+/** Fiche d'un titre de la bibliothèque, ouverte depuis une alerte (?fiche=tv:12) */
+export const ficheView = reactive({ type: null, id: null });
+export function openFiche(value) {
+  const m = /^(tv|movie):(\d+)$/.exec(value || '');
+  if (m) Object.assign(ficheView, { type: m[1], id: Number(m[2]) });
+}
+/** Fichiers à présélectionner dans « Optimiser l'espace » (alerte « fichier volumineux ») */
+export const optimizePreset = reactive({ keys: [] });
 /** Recherche avancée : personnes à pré-remplir en ouvrant la page */
 export const discoverPreset = reactive({ people: [] });
 export function openDiscover(people = []) {
@@ -178,6 +186,15 @@ export const api = {
   releases: (type, id, { season, episodeId } = {}) =>
     call('GET', `/library/${type}/${id}/releases?${new URLSearchParams(episodeId ? { episodeId } : season != null ? { season } : {})}`),
   grab: (type, id, r) => call('POST', `/library/${type}/${id}/grab`, { guid: r.guid, indexerId: r.indexerId, title: r.title }),
+  // alertes push
+  alerts: () => call('GET', '/alerts'),
+  alertsSubscribe: (subscription) => call('POST', '/alerts/subscribe', { subscription }),
+  alertsRemoveDevice: (id) => call('DELETE', `/alerts/devices/${encodeURIComponent(id)}`),
+  alertsPrefs: (prefs) => call('PUT', '/alerts/prefs', prefs),
+  alertsTest: () => call('POST', '/alerts/test'),
+  alertsAdmin: () => call('GET', '/alerts/admin'),
+  alertsSetup: (base) => call('POST', '/alerts/admin/setup', { base }),
+  alertsNewToken: () => call('POST', '/alerts/admin/token'),
   streaming: () => call('GET', '/streaming'),
   saveStreaming: (body) => call('PUT', '/streaming', body),
   calendar: (days) => call('GET', `/calendar?days=${days}`),
@@ -191,6 +208,7 @@ export const api = {
   optimizeClear: () => call('DELETE', '/optimize/jobs'),
   optimizePreview: (key, opts) => call('POST', '/optimize/preview', { key, opts }),
   optimizeDetect: () => call('POST', '/optimize/detect'),
+  torrentAction: (hash, action, body) => call('POST', `/activity/torrent/${hash}/${action}`, body),
   queueAction: (type, id, action) => call('POST', `/activity/queue/${type}/${id}/${action}`),
 };
 

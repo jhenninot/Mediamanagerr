@@ -1,12 +1,14 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites, personView } from './api.js';
+import { api, session, resetStreaming, notice, favorites, loadFavorites, resetFavorites, personView, ficheView, openFiche, optimizePreset } from './api.js';
+import Alerts from './components/Alerts.vue';
+import LibraryModal from './components/LibraryModal.vue';
 import PersonModal from './components/PersonModal.vue';
 import Discover from './components/Discover.vue';
 import Favorites from './components/Favorites.vue';
 import GlobalSearch from './components/GlobalSearch.vue';
 import Streaming from './components/Streaming.vue';
-import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut, Heart, SlidersHorizontal } from 'lucide-vue-next';
+import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut, Heart, SlidersHorizontal, Bell } from 'lucide-vue-next';
 import Login from './components/Login.vue';
 import TvLogin from './components/TvLogin.vue';
 import TvApprove from './components/TvApprove.vue';
@@ -36,7 +38,7 @@ const tabs = computed(() => [
 // ancien onglet « Téléchargements » → Activité
 const tab = ref(location.hash.slice(1).replace('downloads', 'activity') || 'tv');
 // pages hors barre d'onglets (menu utilisateur)
-const extraPages = ['streaming', 'favorites', 'discover', 'search'];
+const extraPages = ['streaming', 'favorites', 'discover', 'search', 'alerts'];
 
 // Mode TV : rail d'icônes à gauche (il s'élargit quand la télécommande y entre)
 const railTop = computed(() => [
@@ -69,6 +71,40 @@ watch(
   () => session.user?.id,
   (id) => id && loadFavorites().catch(() => {}),
 );
+
+// Alerte touchée : ouvre la fiche du titre (?fiche=tv:12 au lancement, message du service worker sinon)
+function openFromUrl(href) {
+  const u = new URL(href, location.origin);
+  const f = u.searchParams.get('fiche');
+  if (f) openFiche(f);
+  presetOptimize(u.searchParams.get('optimize'));
+  if (u.hash.length > 1) select(u.hash.slice(1));
+}
+function presetOptimize(v) {
+  const keys = (v || '').split(',').filter((k) => /^(tv|movie):\d+$/.test(k));
+  if (!keys.length) return;
+  optimizePreset.keys = keys;
+  try {
+    localStorage.setItem('mm-lib-type', 'optimize');
+  } catch {
+    /* navigation privée */
+  }
+  if (tab.value === 'library') {
+    // page déjà ouverte : on la recharge pour passer sur « Optimiser l'espace »
+    tab.value = '';
+    setTimeout(() => select('library'));
+  }
+}
+const startParams = new URLSearchParams(location.search);
+const startFiche = startParams.get('fiche');
+presetOptimize(startParams.get('optimize'));
+if (startFiche || startParams.get('optimize')) {
+  if (startFiche) openFiche(startFiche);
+  history.replaceState(history.state, '', location.pathname + location.hash);
+}
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if (e.data?.type === 'mm-open') openFromUrl(e.data.url);
+});
 
 onMounted(async () => {
   window.addEventListener('hashchange', () => (tab.value = location.hash.slice(1) || 'tv'));
@@ -143,6 +179,7 @@ async function logout() {
             <button role="menuitem" :class="{ active: current === 'favorites' }" @click="select('favorites')"><Heart />Mes favoris<span v-if="favorites.count" class="count" :class="{ hot: favorites.alerts }">{{ favorites.alerts ? `${favorites.alerts} nouveau${favorites.alerts > 1 ? 'x' : ''}` : favorites.count }}</span></button>
             <button role="menuitem" :class="{ active: current === 'discover' }" @click="select('discover')"><SlidersHorizontal />Recherche avancée</button>
             <button role="menuitem" :class="{ active: current === 'streaming' }" @click="select('streaming')"><MonitorPlay />Mes abonnements</button>
+            <button v-if="!tv.on" role="menuitem" :class="{ active: current === 'alerts' }" @click="select('alerts')"><Bell />Mes alertes</button>
             <button role="menuitem" @click="toggleTv"><Monitor />Mode TV (télécommande)</button>
             <button role="menuitem" title="Change à chaque clic (70 à 125 %), retenu sur cet appareil" @click.stop="nextZoom"><ZoomIn />Taille d'affichage<span class="count">{{ tv.zoom }} %</span></button>
             <button v-if="installPrompt" role="menuitem" @click="install(); menuOpen = false"><Smartphone />Installer l'appli</button>
@@ -163,8 +200,10 @@ async function logout() {
       <Streaming v-if="current === 'streaming'" />
       <Favorites v-if="current === 'favorites'" />
       <Discover v-if="current === 'discover'" />
+      <Alerts v-if="current === 'alerts'" />
     </main>
     <PersonModal v-if="personView.id" />
+    <LibraryModal v-if="ficheView.id" :type="ficheView.type" :id="ficheView.id" @close="ficheView.id = null" @deleted="ficheView.id = null" />
     <Transition name="fade"><div v-if="notice.text" class="toast notice">{{ notice.text }}<button v-if="notice.action" class="toast-act" @click="notice.action.fn(); notice.text = ''">{{ notice.action.label }}</button></div></Transition>
     <!-- Barre d'onglets sur téléphone -->
     <nav v-if="!tv.on" class="tabbar">

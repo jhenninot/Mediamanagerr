@@ -7,8 +7,8 @@ import { sonarr } from './services/sonarr.js';
 import { qbittorrent } from './services/qbittorrent.js';
 import { getDetails, invalidateLibraries } from './details.js';
 import {
-  listLibrary,
   libraryItem,
+  listLibraryFor,
   cover,
   runAction,
   calendar,
@@ -34,6 +34,7 @@ import { status as optimizeStatus, enqueue, jobAction, clearFinished, preview, p
 import { detectEncoders, encoderLabel } from './optimize/engine.js';
 import { localPath } from './optimize/scan.js';
 import { checkFolder } from './optimize/queue.js';
+import { alertsApi, recordOwner } from './alerts.js';
 import { listFavorites, favoritesSummary, addToFavorites, removeFromFavorites, updateFavPrefs } from './favorites.js';
 
 export const api = Router();
@@ -243,7 +244,16 @@ api.post(
     const key = type === 'movie' ? 'radarr' : 'sonarr';
     if (isConfigured[key] && !isConfigured[key]()) return res.status(400).json({ error: `${key} n'est pas configuré` });
     const { rootFolderPath, qualityProfileId, monitor, search } = req.body || {};
-    const result = await (type === 'movie' ? radarr : sonarr).add(id, { rootFolderPath, qualityProfileId, monitor, search });
+    // auteur de l'ajout, pour les alertes « mes ajouts » (enregistré avant : le webhook peut arriver avant la réponse)
+    const forget = recordOwner(req.user, type, id);
+    let result;
+    try {
+      result = await (type === 'movie' ? radarr : sonarr).add(id, { rootFolderPath, qualityProfileId, monitor, search });
+    } catch (e) {
+      forget();
+      throw e;
+    }
+    if (result.already) forget();
     console.log(`[api] ${req.user.name} a ajouté « ${result.title} » à ${key}`);
     dropFromCache(req.user, type, id, { allUsers: true });
     invalidateLibraries();
@@ -260,7 +270,7 @@ const canManage = canAdd;
 
 api.get(
   '/library/:type',
-  wrap(async (req, res) => res.json(await listLibrary(checkType(req.params.type)))),
+  wrap(async (req, res) => res.json(await listLibraryFor(checkType(req.params.type), req.user))),
 );
 
 api.get(
@@ -319,7 +329,41 @@ api.get(
   }),
 );
 
-api.get('/activity', wrap(async (_req, res) => res.json(await activity())));
+// Droits sur les torrents : admins, ou utilisateurs autorisés à ajouter si l'option qBittorrent le permet
+const torrentRights = (user) => {
+  const canAddUser = user.isAdmin || config.general.usersCanAdd;
+  return {
+    pause: user.isAdmin || (canAddUser && config.qbittorrent.usersCanPause),
+    remove: user.isAdmin || (canAddUser && config.qbittorrent.usersCanDelete),
+    manage: canAddUser,
+    deleteFiles: config.qbittorrent.deleteFiles,
+  };
+};
+
+api.get('/activity', wrap(async (req, res) => res.json({ ...(await activity()), can: torrentRights(req.user) })));
+api.post(
+  '/activity/torrent/:hash/:action',
+  wrap(async (req, res) => {
+    if (!isConfigured.qbittorrent()) return res.status(400).json({ error: "qBittorrent n'est pas configuré" });
+    const { hash, action } = req.params;
+    if (hash !== 'all' && !/^[a-f0-9]{40,64}$/i.test(hash)) return res.status(400).json({ error: 'Torrent inconnu' });
+    const can = torrentRights(req.user);
+    if (action === 'pause' || action === 'resume' || action === 'altspeed') {
+      if (!can.pause) return res.status(403).json({ error: 'Vous ne pouvez pas mettre en pause les téléchargements' });
+      if (action === 'altspeed') await qbittorrent.toggleAltSpeed();
+      else await qbittorrent[action](hash);
+    } else if (action === 'delete') {
+      if (!can.remove || hash === 'all') return res.status(403).json({ error: 'Vous ne pouvez pas supprimer de téléchargement' });
+      const deleteFiles = req.body?.deleteFiles ?? config.qbittorrent.deleteFiles;
+      await qbittorrent.remove(hash, !!deleteFiles);
+      console.log(`[api] ${req.user.name} a supprimé le torrent ${hash}${deleteFiles ? ' (avec les fichiers)' : ''}`);
+      invalidateLibraryCache();
+    } else {
+      return res.status(400).json({ error: `Action inconnue : ${action}` });
+    }
+    res.json({ ok: true });
+  }),
+);
 api.get('/activity/missing', wrap(async (_req, res) => res.json(await missing())));
 api.post(
   '/activity/missing/:type/search',
@@ -359,6 +403,11 @@ api.get(
   requireAdmin,
   wrap(async (req, res) => {
     const key = req.params.service;
+    if (key === 'qbittorrent') {
+      if (!isConfigured.qbittorrent()) return res.json({ configured: false });
+      const cats = await qbittorrent.categories();
+      return res.json({ configured: true, categories: ['(aucune)', ...cats].map((c) => ({ value: c, label: c === '(aucune)' ? 'sans catégorie' : c })) });
+    }
     if (key !== 'sonarr' && key !== 'radarr') return res.status(400).json({ error: 'service inconnu' });
     if (isConfigured[key] && !isConfigured[key]()) return res.json({ configured: false });
     const o = await (key === 'sonarr' ? sonarr : radarr).options();
@@ -450,6 +499,9 @@ api.post(
   requireAdmin,
   wrap(async (_req, res) => res.json(await detectEncoders(true))),
 );
+
+// Alertes push : abonnements, préférences, réglages des webhooks
+api.use('/alerts', alertsApi);
 
 api.get('/admin/settings', requireAdmin, (_req, res) => res.json(publicSettings()));
 

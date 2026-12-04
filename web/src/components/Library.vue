@@ -4,7 +4,7 @@ import { api, session } from '../api.js';
 import { formatBytes, relDate } from '../util.js';
 import LibraryModal from './LibraryModal.vue';
 import Optimize from './Optimize.vue';
-import { TriangleAlert, List, LayoutGrid, RefreshCw, Gauge } from 'lucide-vue-next';
+import { TriangleAlert, List, LayoutGrid, RefreshCw, Gauge, Clock, ChevronDown } from 'lucide-vue-next';
 
 const type = ref(localStorageGet('mm-lib-type') || 'tv');
 // « Optimiser l'espace » : réservé aux administrateurs
@@ -18,6 +18,9 @@ const query = ref('');
 const sort = ref('added');
 const layout = ref(localStorageGet('mm-lib-layout') || 'grid');
 const openId = ref(null);
+// Bandeau « pas encore sur Jellyfin » : replié par défaut, état retenu
+const jfOpen = ref(localStorageGet('mm-lib-jf-open') === '1');
+watch(jfOpen, (v) => localStorageSet('mm-lib-jf-open', v ? '1' : ''));
 
 function localStorageGet(k) {
   try {
@@ -58,11 +61,24 @@ watch(type, (t) => {
 });
 watch(layout, (l) => localStorageSet('mm-lib-layout', l));
 
+// Titres ajoutés dans Sonarr / Radarr mais pas encore dans Jellyfin (les plus récents d'abord)
+const waiting = computed(() =>
+  (current.value?.items || []).filter((i) => i.waiting).sort((a, b) => Date.parse(b.added || 0) - Date.parse(a.added || 0)),
+);
+const waitingWord = computed(() => {
+  const n = waiting.value.length;
+  return isTv.value ? `série${n > 1 ? 's' : ''}` : `film${n > 1 ? 's' : ''}`;
+});
+function waitText(w) {
+  return w.date ? `${w.label} · ${relDate(w.date)}` : w.label;
+}
+
 const filters = computed(() => {
   const items = current.value?.items || [];
   const count = (fn) => items.filter(fn).length;
   const list = [
     { key: 'all', label: 'Tout', n: items.length },
+    ...(current.value?.jellyfin ? [{ key: 'jf', label: 'Pas encore sur Jellyfin', n: count((i) => i.waiting) }] : []),
     { key: 'miss', label: 'Manquants', n: count((i) => i.badge.kind === 'miss') },
     { key: 'dl', label: 'En téléchargement', n: count((i) => i.badge.kind === 'dl') },
   ];
@@ -83,6 +99,7 @@ const items = computed(() => {
   if (f === 'airing') list = list.filter((i) => !i.ended);
   else if (f === 'ended') list = list.filter((i) => i.ended);
   else if (f === 'off') list = list.filter((i) => !i.monitored);
+  else if (f === 'jf') list = list.filter((i) => i.waiting);
   else if (f !== 'all') list = list.filter((i) => i.badge.kind === f);
   if (query.value) {
     const q = query.value.toLowerCase();
@@ -103,6 +120,7 @@ function pct(i) {
   return i.episodeCount ? Math.round((100 * i.episodeFileCount) / i.episodeCount) : 0;
 }
 const barColor = { ok: 'var(--ok)', miss: '#ff8a8a', dl: '#9db8ff', off: '#6b7080', next: 'var(--accent)' };
+const waitClass = { dl: 'dl', miss: 'miss', next: 'next', off: 'off', scan: 'jf', ok: 'jf' };
 
 function badgeText(b) {
   return b.date ? `${b.label} · ${relDate(b.date)}` : b.label;
@@ -135,6 +153,27 @@ function onDeleted() {
     <template v-else>
 
     <p v-if="error" class="error"><TriangleAlert /> {{ error }}</p>
+
+    <div v-if="waiting.length" class="jfbar" :class="{ open: jfOpen }">
+      <button class="jfbar-h" :aria-expanded="jfOpen" @click="jfOpen = !jfOpen">
+        <Clock class="ck" /><b>{{ waiting.length }} {{ waitingWord }}</b>
+        <span class="muted why">ajouté{{ isTv ? 'e' : '' }}{{ waiting.length > 1 ? 's' : '' }} dans {{ target }}, pas encore sur Jellyfin</span>
+        <span class="ths" aria-hidden="true">
+          <img v-for="w in waiting.slice(0, 6)" :key="w.id" :src="w.poster" alt="" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
+        </span>
+        <span class="tog">{{ jfOpen ? 'Masquer' : 'Voir' }} <ChevronDown /></span>
+      </button>
+      <div v-if="jfOpen" class="jfbar-l">
+        <div v-for="w in waiting" :key="w.id" class="li" tabindex="0" @click="openId = w.id" @keydown.enter="openId = w.id">
+          <img :src="w.poster" alt="" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
+          <div class="lt">
+            <b>{{ w.title }}</b>
+            <span class="state" :class="waitClass[w.waiting.kind]">{{ waitText(w.waiting) }}</span>
+            <div v-if="w.waiting.kind === 'dl' && w.progress != null" class="progress"><i :style="{ width: `${w.progress}%`, background: '#9db8ff' }"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div v-if="current" class="stats">
       <div class="stat"><b>{{ current.stats.total }}</b><span>{{ isTv ? 'séries suivies' : 'films' }}</span></div>
@@ -176,6 +215,7 @@ function onDeleted() {
         <div class="poster">
           <img :src="i.poster" :alt="i.title" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
           <span class="state badge" :class="i.badge.kind">{{ badgeText(i.badge) }}</span>
+          <span v-if="i.waiting" class="jfb" title="Ajouté, pas encore disponible sur Jellyfin"><Clock />Pas encore sur Jellyfin</span>
         </div>
         <div class="body">
           <b class="title">{{ i.title }}</b>
@@ -202,6 +242,7 @@ function onDeleted() {
             · {{ formatBytes(i.sizeOnDisk) }} · {{ i.qualityProfile }}
           </div>
         </div>
+        <span v-if="i.waiting" class="state jf" title="Ajouté, pas encore disponible sur Jellyfin"><Clock />Pas sur Jellyfin</span>
         <span class="state" :class="i.badge.kind">{{ badgeText(i.badge) }}</span>
       </div>
     </div>
@@ -238,6 +279,27 @@ h1 { font-size: 22px; margin: 0; }
 .row { display: flex; align-items: center; gap: 12px; background: var(--panel); border-radius: 10px; padding: 8px 12px 8px 8px; cursor: pointer; }
 .row img { width: 40px; height: 60px; object-fit: cover; border-radius: 6px; background: var(--panel-2); flex: none; }
 .rt { flex: 1; min-width: 0; }
+/* « Pas encore sur Jellyfin » */
+.state.jf { background: #2a2147; color: #c8b8ff; display: inline-flex; align-items: center; gap: 4px; }
+.state.jf .lucide { width: 12px; height: 12px; margin: 0; }
+.jfb { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; background: #2a2147ee; color: #c8b8ff; border: 1px solid #6a55c9; }
+.jfb .lucide { width: 12px; height: 12px; margin: 0; flex: none; }
+.jfbar { background: var(--panel); border: 1px solid #3a3360; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+.jfbar-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 14px; background: transparent; border-radius: 0; color: #c8b8ff; text-align: left; white-space: nowrap; }
+.jfbar-h .ck { flex: none; }
+.jfbar-h .why { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ths { display: flex; margin-left: auto; padding-left: 10px; flex: none; }
+.ths img { width: 22px; height: 33px; object-fit: cover; border-radius: 4px; border: 2px solid var(--panel); margin-left: -6px; background: var(--panel-2); }
+.tog { color: var(--muted); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; flex: none; }
+.tog .lucide { margin: 0; transition: transform .2s; }
+.jfbar.open .tog .lucide { transform: rotate(180deg); }
+.jfbar-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; padding: 2px 14px 12px; }
+.li { display: flex; gap: 10px; align-items: center; background: var(--panel-2); border-radius: 8px; padding: 6px; cursor: pointer; }
+.li:hover { filter: brightness(1.15); }
+.li img { width: 30px; height: 45px; object-fit: cover; border-radius: 4px; flex: none; background: var(--bg); }
+.lt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.lt b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt .state { align-self: flex-start; font-size: 10.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) { .stats { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 560px) {
   .stats { grid-template-columns: repeat(2, 1fr); }
@@ -245,5 +307,7 @@ h1 { font-size: 22px; margin: 0; }
   .right input { flex: 1; width: auto; }
   .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .chipbtn { white-space: nowrap; }
+  .jfbar-h .why { display: none; }
+  .jfbar-l { grid-template-columns: 1fr; }
 }
 </style>

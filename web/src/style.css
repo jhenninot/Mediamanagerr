@@ -89,3 +89,10 @@ html.tv .tile:focus-within .cap { transform: translateY(12px); }
 /* autres listes défilantes (distribution, titres similaires, favoris…) : le cadre de sélection ne doit pas être rogné */
 html.tv .cast, html.tv .similar, html.tv .pscroll, html.tv .chips { padding: 8px; margin-left: -8px; margin-right: -8px; scrollbar-width: none; scroll-padding: 0 16px; }
 html.tv .cast::-webkit-scrollbar, html.tv .similar::-webkit-scrollbar, html.tv .pscroll::-webkit-scrollbar { display: none; }
+
+/* Activité, mode TV : les actions apparaissent sur la ligne sélectionnée à la télécommande */
+html.tv .dlrow { padding: 12px 16px; }
+html.tv .dlrow .poster { width: 54px; height: 81px; }
+html.tv .dlrow .acts { display: none; }
+html.tv .dlrow:focus-within .acts, html.tv .dlrow:hover .acts { display: flex; }
+html.tv .dlrow:focus-within { background: var(--panel-2); }

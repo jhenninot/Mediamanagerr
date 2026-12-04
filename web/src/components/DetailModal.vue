@@ -97,10 +97,12 @@ function playTrailer() {
 
 <template>
   <div class="backdrop" @click.self="emit('close')">
-    <div ref="scroller" class="modal" role="dialog" aria-modal="true">
+    <div class="modal" role="dialog" aria-modal="true">
       <button class="icon-only close" title="Fermer (Échap)" @click="emit('close')"><X /></button>
       <button v-if="stack.length > 1" class="icon-only back" title="Retour" @click="back"><ArrowLeft /></button>
 
+      <!-- la fiche tient dans la fenêtre et défile à l'intérieur (le haut n'est jamais hors de l'écran) -->
+      <div ref="scroller" class="scroll">
       <div v-if="error" class="pad error"><TriangleAlert /> {{ error }}</div>
       <div v-else-if="!d" class="spinner"></div>
 
@@ -258,13 +260,15 @@ function playTrailer() {
           <button class="icon-only btn ghost" title="Pas intéressé" @click="dismiss"><EyeOff /></button>
         </div>
       </template>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.backdrop { position: fixed; inset: 0; z-index: 30; background: #000b; display: flex; justify-content: center; align-items: flex-start; padding: 32px 16px; overflow-y: auto; }
-.modal { position: relative; width: 100%; max-width: 980px; background: var(--panel); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px #000c; min-height: 300px; }
+.backdrop { position: fixed; inset: 0; z-index: 30; background: #000b; display: flex; justify-content: center; align-items: flex-start; padding: 32px 16px; overflow: hidden; }
+.modal { position: relative; width: 100%; max-width: 980px; background: var(--panel); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px #000c; min-height: 300px; max-height: 100%; display: flex; flex-direction: column; }
+.scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .pad { padding: 24px; }
 .close, .back { position: absolute; top: 14px; z-index: 5; width: 38px; height: 38px; border-radius: 50%; background: #000a; font-size: 17px; padding: 0; }
 .close { right: 14px; }
@@ -324,7 +328,8 @@ dd { margin: 0; min-width: 0; }
 
 @media (max-width: 760px) {
   .backdrop { padding: 0; }
-  .modal { border-radius: 0; min-height: 100%; padding-bottom: 72px; }
+  .modal { border-radius: 0; height: 100%; }
+  .scroll { padding-bottom: 72px; }
   .hero { height: 200px; }
   .top { flex-direction: column; align-items: center; text-align: center; margin-top: -120px; padding: 0 16px; gap: 14px; }
   .poster { width: 140px; }
