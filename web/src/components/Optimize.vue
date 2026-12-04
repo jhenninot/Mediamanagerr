@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
 import { api, notify } from '../api.js';
+import LibraryModal from './LibraryModal.vue';
 import { formatBytes, duration, relDate } from '../util.js';
 import {
   RefreshCw, TriangleAlert, Play, Pause, X, Undo2, ChevronRight, ChevronDown, Eye, SlidersHorizontal, Cpu, HardDrive, Clock, Trash2, RotateCcw, Settings as SettingsIcon,
@@ -92,6 +93,20 @@ const selected = reactive(new Set());
 const open = reactive(new Set()); // séries dépliées
 const bulkPreset = ref('hevc');
 const busy = ref(false);
+
+// ─── Fiche du film / de la série (clic sur l'affiche) ───
+const fiche = ref(null); // { type, id, season, episode }
+function openFiche(it, withEpisode = false) {
+  let season = null;
+  let episode = null;
+  if (withEpisode && it.type === 'tv') {
+    season = it.season ?? null;
+    episode = it.episode ?? null;
+    const m = /^S(\d+)E(\d+)/.exec(it.label || ''); // anciennes conversions sans numéro d'épisode
+    if (m && (season == null || episode == null)) [season, episode] = [Number(m[1]), Number(m[2])];
+  }
+  fiche.value = { type: it.type, id: it.arrId, season, episode };
+}
 
 async function loadScan(refresh = false) {
   scanning.value = true;
@@ -450,7 +465,7 @@ const tags = (it) => {
         <div class="row" :class="{ sel: isSel(g) }">
           <input type="checkbox" :checked="isSel(g)" :indeterminate.prop="someSel(g)" @change="toggleGroup(g)" />
           <div class="c-title">
-            <img :src="g.first.poster" alt="" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
+            <img :src="g.first.poster" alt="" loading="lazy" class="link" :title="`Voir la fiche de ${g.title}`" @click="openFiche(g.first)" @error="(e) => (e.target.style.visibility = 'hidden')" />
             <div class="tt">
               <button v-if="g.kind === 'tv'" class="ghost exp" @click="open.has(g.key) ? open.delete(g.key) : open.add(g.key)">
                 <ChevronDown v-if="open.has(g.key)" /><ChevronRight v-else /><b>{{ g.title }}</b>
@@ -483,8 +498,9 @@ const tags = (it) => {
           <div v-for="it in g.items" :key="it.key" class="row sub" :class="{ sel: selected.has(it.key) }">
             <input type="checkbox" :checked="selected.has(it.key)" @change="toggleItem(it)" />
             <div class="c-title">
+              <img :src="it.poster" alt="" loading="lazy" class="link ep-poster" :title="`Voir ${it.label} dans la fiche de ${it.title}`" @click="openFiche(it, true)" @error="(e) => (e.target.style.visibility = 'hidden')" />
               <div class="tt">
-                <b>{{ it.label }}</b>
+                <b class="link" :title="`Voir ${it.label} dans la fiche de ${it.title}`" @click="openFiche(it, true)">{{ it.label }}</b>
                 <span class="muted small">{{ it.episodeTitle }}<template v-if="fileState(it) === 'done'"> · <span class="okc">déjà optimisé</span></template><template v-else-if="fileState(it) === 'queued'"> · <span class="acc">en file</span></template></span>
               </div>
             </div>
@@ -523,7 +539,7 @@ const tags = (it) => {
     <h2 class="ttl">File d'attente <span v-if="activeJobs.length" class="muted">· {{ activeJobs.length }}</span></h2>
     <p v-if="!activeJobs.length" class="muted small">Aucune conversion en attente. Sélectionnez des fichiers ci-dessus puis « Programmer ».</p>
     <div v-for="j in activeJobs" :key="j.id" class="job" :class="j.status">
-      <img :src="j.poster" alt="" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
+      <img :src="j.poster" alt="" loading="lazy" class="link" :title="`Voir la fiche de ${j.title}`" @click="openFiche(j, true)" @error="(e) => (e.target.style.visibility = 'hidden')" />
       <div class="jb">
         <b>{{ j.title }}</b> <span class="muted small">{{ j.label }} · {{ optsLabel(j.opts) }} · {{ formatBytes(j.srcSize) }} → ~{{ formatBytes(j.estSize) }}</span>
         <div v-if="j.status !== 'queued'" class="progress"><i :style="{ width: `${j.progress?.pct || 0}%`, background: j.status === 'paused' ? '#6b7080' : 'var(--accent)' }"></i></div>
@@ -540,7 +556,7 @@ const tags = (it) => {
     <template v-if="pastJobs.length">
       <h2 class="ttl">Historique <button class="ghost small" title="Retirer les conversions terminées (les originaux encore gardés restent récupérables)" @click="clearHistory"><Trash2 /> Nettoyer</button></h2>
       <div v-for="j in pastJobs" :key="j.id" class="job past" :class="j.status">
-        <img :src="j.poster" alt="" loading="lazy" @error="(e) => (e.target.style.visibility = 'hidden')" />
+        <img :src="j.poster" alt="" loading="lazy" class="link" :title="`Voir la fiche de ${j.title}`" @click="openFiche(j, true)" @error="(e) => (e.target.style.visibility = 'hidden')" />
         <div class="jb">
           <b>{{ j.title }}</b> <span class="muted small">{{ j.label }} · {{ optsLabel(j.opts) }}</span>
           <div class="small" :class="{ gain: j.status === 'done', error: j.status === 'failed' }">{{ jobLine(j) }}<span v-if="backupLine(j)" class="muted"> · {{ backupLine(j) }}</span></div>
@@ -552,6 +568,8 @@ const tags = (it) => {
         </div>
       </div>
     </template>
+
+    <LibraryModal v-if="fiche" :type="fiche.type" :id="fiche.id" :focus-season="fiche.season" :focus-episode="fiche.episode" @close="fiche = null" @deleted="fiche = null; loadScan(true)" />
 
     <!-- Conversion personnalisée -->
     <Teleport to="body">
@@ -646,6 +664,11 @@ const tags = (it) => {
 .row input[type='checkbox'], .lh input { accent-color: var(--accent); width: 16px; height: 16px; }
 .c-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .c-title img { width: 34px; height: 51px; object-fit: cover; border-radius: 5px; background: var(--panel-2); flex: none; }
+.c-title img.link, .job img.link { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.c-title img.link:hover, .job img.link:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--accent); }
+.c-title img.ep-poster { width: 24px; height: 36px; }
+.tt b.link { cursor: pointer; }
+.tt b.link:hover { color: var(--accent); text-decoration: underline; }
 .tt { display: flex; flex-direction: column; min-width: 0; }
 .tt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .exp { padding: 0; display: inline-flex; align-items: center; gap: 2px; color: var(--text); text-align: left; min-width: 0; }

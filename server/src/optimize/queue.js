@@ -438,6 +438,8 @@ export async function enqueue(entries, { forced = false } = {}) {
       fileId: f.fileId,
       title: f.title,
       label: f.label,
+      season: f.season ?? null,
+      episode: f.episode ?? null,
       poster: f.poster,
       path: f.path,
       localPath: localPath(f.path),

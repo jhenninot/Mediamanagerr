@@ -125,6 +125,7 @@ async function seriesFiles(s, minBytes) {
       sortTitle: s.sortTitle || s.title,
       year: s.year,
       season: f.seasonNumber,
+      episode: ep[0]?.episodeNumber ?? null,
       label,
       episodeTitle: ep[0]?.title || '',
       path: f.path || path.join(s.path || '', f.relativePath || ''),

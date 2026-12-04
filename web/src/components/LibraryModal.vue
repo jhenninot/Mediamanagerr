@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { api, session } from '../api.js';
 import { formatBytes, relDate, shortDate, duration, pad2 } from '../util.js';
 import DetailModal from './DetailModal.vue';
@@ -7,7 +7,8 @@ import { historyIcon } from '../icons.js';
 import InteractiveSearch from './InteractiveSearch.vue';
 import { X, TriangleAlert, Search, ListFilter, RefreshCw, Info, ExternalLink, Trash2, ChevronUp, ChevronDown, FileVideo, Eye } from 'lucide-vue-next';
 
-const props = defineProps({ type: String, id: Number });
+// focusSeason / focusEpisode : ouvre la fiche d'une série directement sur un épisode
+const props = defineProps({ type: String, id: Number, focusSeason: { type: Number, default: null }, focusEpisode: { type: Number, default: null } });
 const emit = defineEmits(['close', 'changed', 'deleted']);
 
 const d = ref(null);
@@ -31,6 +32,13 @@ async function load() {
     d.value = await api.libraryItem(props.type, props.id);
     error.value = '';
     // On déplie d'office la première saison incomplète
+    if (isTv.value && !open.value.size && props.focusSeason != null && d.value.seasons.some((x) => x.number === props.focusSeason)) {
+      open.value = new Set([props.focusSeason]);
+      if (props.focusEpisode != null) {
+        await nextTick();
+        document.querySelector('.ep.focus')?.scrollIntoView({ block: 'center' });
+      }
+    }
     if (isTv.value && !open.value.size) {
       const s = d.value.seasons.find((x) => x.number > 0 && x.monitored && x.episodeFileCount < x.episodeCount);
       if (s) open.value = new Set([s.number]);
@@ -190,7 +198,7 @@ const seasonColor = (s) => (!s.monitored ? '#6b7080' : s.episodeFileCount >= s.e
                   <button v-if="canManage" class="icon-only ghost small" title="Recherche interactive de la saison" @click="interactive = { seasonNumber: s.number }"><ListFilter /></button>
                 </div>
                 <div v-if="open.has(s.number)" class="eps">
-                  <div v-for="e in s.episodes" :key="e.id" class="ep">
+                  <div v-for="e in s.episodes" :key="e.id" class="ep" :class="{ focus: s.number === focusSeason && e.number === focusEpisode }">
                     <button class="toggle" :class="{ on: e.monitored }" :disabled="!canManage || isBusy(`em-${e.id}`)" @click="setEpisode(e, !e.monitored)"></button>
                     <span class="muted num">{{ s.number }}×{{ pad2(e.number) }}</span>
                     <span class="etitle">{{ e.title || '—' }}</span>
@@ -338,6 +346,7 @@ h1 span { font-weight: 400; color: var(--muted); font-size: 19px; }
 .eps { border-top: 1px solid #30343f; }
 .ep { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto 150px 30px 30px; gap: 10px; align-items: center; padding: 6px 12px; border-top: 1px solid #2b2f3a; font-size: 13px; }
 .ep:first-child { border-top: 0; }
+.ep.focus { background: rgba(245, 180, 0, 0.12); box-shadow: inset 3px 0 0 var(--accent); }
 .etitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { font-variant-numeric: tabular-nums; }
 .small { font-size: 12.5px; }
