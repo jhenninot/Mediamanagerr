@@ -219,28 +219,50 @@ public class MainActivity extends Activity {
     /**
      * Ouvre un lien hors Mediamanagerr dans une appli de la TV.
      * Accepte aussi les liens « intent:… » (comme Chrome) pour viser une appli précise
-     * (package, composant, extras) avec une adresse de secours S.browser_fallback_url.
+     * (package, composant, extras). Secours, dans l'ordre : S.mm_search (recherche Google TV du titre),
+     * S.browser_fallback_url, puis affichage de la page web dans Mediamanagerr.
      */
     private void openExternal(String url) {
-        String fallback = null;
+        Intent i = null;
         try {
-            Intent i;
             if (url.startsWith("intent:")) {
                 i = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
-                fallback = i.getStringExtra("browser_fallback_url");
                 if (i.getAction() == null) i.setAction(Intent.ACTION_VIEW);
             } else {
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             }
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
+            return;
         } catch (ActivityNotFoundException | java.net.URISyntaxException | SecurityException e) {
-            if (fallback != null && !fallback.startsWith("intent:")) {
-                openExternal(fallback);
-                return;
-            }
-            Toast.makeText(MainActivity.this, "Aucune appli de la TV ne peut ouvrir ce lien", Toast.LENGTH_LONG).show();
+            // on passe aux secours
         }
+        String search = i != null ? i.getStringExtra("mm_search") : null;
+        if (search != null && !search.isEmpty()) {
+            for (String action : new String[] {"android.search.action.GLOBAL_SEARCH", Intent.ACTION_WEB_SEARCH}) {
+                try {
+                    Intent s = new Intent(action);
+                    s.putExtra("query", search);
+                    s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(s);
+                    return;
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    // action suivante
+                }
+            }
+        }
+        String fallback = i != null ? i.getStringExtra("browser_fallback_url") : null;
+        String page = fallback != null ? fallback : (i != null && i.getData() != null && "https".equals(i.getScheme()) ? i.getDataString() : url);
+        if (page != null && (page.startsWith("http://") || page.startsWith("https://"))) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (ActivityNotFoundException | SecurityException e) {
+                // pas de navigateur sur la TV : on affiche la page dans Mediamanagerr (touche Retour pour revenir)
+                if (web != null) web.loadUrl(page);
+            }
+            return;
+        }
+        Toast.makeText(MainActivity.this, "Aucune appli de la TV ne peut ouvrir ce lien", Toast.LENGTH_LONG).show();
     }
 
     private void exitFullscreen() {

@@ -53,6 +53,29 @@ export function streamingUrl(providerName, title, fallback) {
   return hit ? hit[1](encodeURIComponent(title)) : fallback || null;
 }
 
+// Appli Android TV Mediamanagerr (WebView) : elle sait ouvrir les liens « intent: » (appli ciblée, secours)
+const IN_TV_APP = /\bMediamanagerrTV\b/.test(navigator.userAgent);
+
+/**
+ * Lien exact vers un titre sur un service (Netflix, Canal+…). Sur téléphone et tablette, le lien web suffit :
+ * l'appli du service l'intercepte. Dans l'appli TV, on ajoute la recherche Google TV en secours
+ * si aucune appli de la TV ne sait ouvrir ce lien.
+ */
+export function appLink(url, title) {
+  if (!IN_TV_APP || !/^https:\/\//.test(url || '')) return url;
+  const u = new URL(url);
+  return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;S.mm_search=${encodeURIComponent(title)};end`;
+}
+
+/** « Lire dans Jellyfin » : page web Jellyfin, ou l'appli Jellyfin de la TV directement sur le titre */
+export function jellyfinAppLink(item) {
+  if (!IN_TV_APP) return item.link;
+  return (
+    `intent:${item.id}#Intent;action=android.intent.action.VIEW;category=android.intent.category.LEANBACK_LAUNCHER;` +
+    `component=org.jellyfin.androidtv/.ui.startup.StartupActivity;S.source=30;S.browser_fallback_url=${encodeURIComponent(item.link)};end`
+  );
+}
+
 /**
  * Au clic sur un lien vers un service de streaming, sur téléphone : l'appli du service (Netflix…) s'ouvre
  * mais ignore la recherche transmise. On copie donc le titre pour qu'il n'y ait plus qu'à le coller.

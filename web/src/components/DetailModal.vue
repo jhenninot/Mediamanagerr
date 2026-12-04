@@ -2,8 +2,8 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useBackClose } from '../backClose.js';
 import { api, session, openPerson } from '../api.js';
-import { streamingUrl, onStreamingClick } from '../util.js';
-import { notify } from '../api.js';
+import { streamingUrl, onStreamingClick, appLink, jellyfinAppLink } from '../util.js';
+import { notify, streaming, loadStreaming } from '../api.js';
 
 const origin = location.origin; // YouTube exige l'origine de la page (sinon erreur 153)
 import { X, ArrowLeft, TriangleAlert, Star, Lightbulb, ExternalLink, Play, EyeOff, Check } from 'lucide-vue-next';
@@ -54,6 +54,7 @@ watch(() => props.refreshKey, load);
 const onKey = (e) => e.key === 'Escape' && emit('close');
 onMounted(() => {
   load();
+  loadStreaming().catch(() => {});
   document.addEventListener('keydown', onKey);
   document.body.style.overflow = 'hidden';
 });
@@ -80,6 +81,26 @@ const arrState = computed(() => {
   return a.hasFile ? 'Téléchargé' : a.monitored ? 'Suivi, en attente' : 'Présent, non surveillé';
 });
 const present = computed(() => d.value?.services?.arr?.present);
+
+// « Regarder sur… » : lien exact vers la fiche du titre sur le service (JustWatch), sinon recherche sur le service
+const mine = computed(() => new Set(streaming.selected));
+const watchOn = computed(() =>
+  (d.value?.providers.flatrate || []).map((p) => {
+    const exact = d.value.providers.exact?.[p.key];
+    return {
+      ...p,
+      exact: !!exact,
+      mine: mine.value.has(p.key),
+      href: exact ? appLink(exact, d.value.title) : streamingUrl(p.name, d.value.title, d.value.providers.link) || '#',
+    };
+  }),
+);
+const watchMine = computed(() => watchOn.value.filter((p) => p.mine));
+const jellyfinItem = computed(() => d.value?.services?.jellyfinItem || null);
+function onWatch(p) {
+  if (!p.exact) onStreamingClick(d.value.title, p.name, notify);
+}
+const KIND = { rent: 'location', buy: 'achat' };
 
 function add() {
   emit('add', { tmdbId: d.value.tmdbId, title: d.value.title });
@@ -132,6 +153,14 @@ function playTrailer() {
             <div v-if="current.because?.length" class="why">
               <Lightbulb /> Suggéré parce que vous avez aimé
               <template v-for="(t, i) in current.because" :key="t"><b>{{ t }}</b>{{ i < current.because.length - 2 ? ', ' : i === current.because.length - 2 ? ' et ' : '' }}</template>
+            </div>
+            <div v-if="watchMine.length || jellyfinItem" class="watch">
+              <a v-for="(p, i) in watchMine" :key="p.key" class="btn" :class="{ primary: i === 0 }" :href="p.href" target="_blank" rel="noopener noreferrer" :title="p.exact ? `Ouvrir « ${d.title} » dans ${p.name}` : `Chercher « ${d.title} » sur ${p.name}`" @click="onWatch(p)">
+                <img v-if="p.logo" :src="p.logo" alt="" />{{ i === 0 ? 'Regarder sur ' : '' }}{{ p.name }}
+              </a>
+              <a v-if="jellyfinItem" class="btn" :class="{ primary: !watchMine.length }" :href="jellyfinAppLink(jellyfinItem)" target="_blank" rel="noopener" title="Dans votre bibliothèque Jellyfin">
+                <Play />Lire dans Jellyfin
+              </a>
             </div>
             <div class="actions">
               <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir dans {{ target }}</a>
@@ -202,11 +231,19 @@ function playTrailer() {
           <aside class="side">
             <h3>Où regarder en France</h3>
             <div v-if="d.providers.flatrate.length" class="prov">
-              <a v-for="p in d.providers.flatrate" :key="p.name" :href="streamingUrl(p.name, d.title, d.providers.link) || '#'" :title="`Chercher « ${d.title} » sur ${p.name}`" target="_blank" @click="onStreamingClick(d.title, p.name, notify)" rel="noopener noreferrer">
+              <a v-for="p in watchOn" :key="p.name" :href="p.href" :title="p.exact ? `Ouvrir « ${d.title} » dans ${p.name}` : `Chercher « ${d.title} » sur ${p.name}`" target="_blank" @click="onWatch(p)" rel="noopener noreferrer">
                 <img v-if="p.logo" :src="p.logo" alt="" />{{ p.name }}
               </a>
             </div>
             <p v-else class="muted small">Pas disponible en streaming par abonnement.</p>
+            <template v-if="d.providers.other?.length">
+              <h4>En location ou à l'achat</h4>
+              <div class="prov other">
+                <a v-for="o in d.providers.other" :key="o.key" :href="appLink(o.url, d.title)" target="_blank" rel="noopener noreferrer" :title="`Ouvrir « ${d.title} » sur ${o.name}`">
+                  {{ o.name }} <small>· {{ KIND[o.kind] }}<template v-if="o.price"> {{ o.price }}</template></small>
+                </a>
+              </div>
+            </template>
 
             <h3>Dans vos services</h3>
             <dl>
@@ -289,6 +326,12 @@ h1 span { font-weight: 400; color: var(--muted); font-size: 22px; }
 .why { margin-top: 12px; font-size: 13.5px; background: #2a2412; border: 1px solid #5a4613; color: #f3d48a; border-radius: 10px; padding: 8px 12px; }
 .why b { color: #fff; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.watch { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.watch .btn { gap: 8px; font-weight: 600; }
+.watch img { width: 22px; height: 22px; border-radius: 5px; }
+.side h4 { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 12px 0 6px; }
+.prov.other a { padding: 5px 10px; font-size: 12.5px; }
+.prov.other small { color: var(--muted); }
 .btn { display: inline-flex; align-items: center; gap: 4px; border-radius: 8px; padding: 9px 14px; background: var(--panel-2); color: var(--text); font-size: 14px; text-decoration: none; }
 .btn.primary { background: var(--accent); color: #1a1300; font-weight: 700; }
 .btn.ghost { background: transparent; color: var(--muted); }
@@ -338,6 +381,8 @@ dd { margin: 0; min-width: 0; }
   .meta { justify-content: center; }
   .why { text-align: left; }
   .actions { display: none; }
+  .watch { justify-content: center; width: 100%; }
+  .watch .btn { flex: 1 1 100%; justify-content: center; padding: 11px 14px; }
   .body { display: block; padding: 18px 16px; }
   .side { margin-top: 22px; }
   .sticky { display: flex; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #1b1e26f2; border-top: 1px solid #2d313c; }

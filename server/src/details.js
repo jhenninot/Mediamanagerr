@@ -7,6 +7,7 @@ import { jellyfin } from './services/jellyfin.js';
 import { radarr } from './services/radarr.js';
 import { sonarr } from './services/sonarr.js';
 import { qbittorrent } from './services/qbittorrent.js';
+import { watchLinks } from './services/justwatch.js';
 
 // Bibliothèques gardées 5 minutes pour que l'ouverture des fiches reste rapide
 const libCache = new TtlCache(5 * 60 * 1000);
@@ -98,9 +99,13 @@ async function servicesState(type, tmdbId, ext, titles, user) {
       libCache
         .wrap(`jf:${user.key}`, () => jellyfin.library(user.jellyfin))
         .then((lib) => {
-          out.jellyfin = lib.some(
+          const hit = lib.find(
             (i) => i.type === type && (Number(i.ids.tmdb) === tmdbId || (ext.imdb_id && i.ids.imdb === ext.imdb_id)),
           );
+          out.jellyfin = !!hit;
+          // lien « Lire dans Jellyfin » (web) + identifiant pour l'appli Jellyfin de la TV
+          const base = config.jellyfin.publicUrl || config.jellyfin.url;
+          if (hit?.jellyfinId && base) out.jellyfinItem = { id: hit.jellyfinId, link: `${base}/web/#/details?id=${encodeURIComponent(hit.jellyfinId)}` };
         })
         .catch(() => (out.jellyfin = null)),
     );
@@ -156,6 +161,8 @@ export async function getDetails(type, tmdbId, user) {
   const providers = d['watch/providers']?.results?.[config.region];
   const titles = [d.title || d.name, d.original_title || d.original_name];
 
+  const [services, exact] = await Promise.all([servicesState(type, tmdbId, ext, titles, user), watchLinks(type, tmdbId, titles)]);
+
   return {
     type,
     tmdbId,
@@ -194,11 +201,14 @@ export async function getDetails(type, tmdbId, user) {
     trailer: pickTrailer(d.videos?.results),
     providers: {
       link: providers?.link || null,
+      // liens exacts vers la fiche du titre sur chaque service (JustWatch), sinon recherche sur le service
+      exact: exact?.stream || {},
+      other: exact?.other || [],
       // abonnements + gratuits, une seule entrée par service (« Netflix » et « Netflix Standard with Ads »)
       flatrate: [...new Map(
         [...(providers?.flatrate || []), ...(providers?.free || []), ...(providers?.ads || [])].map((p) => [
           providerKey(p.provider_name),
-          { name: providerName(p.provider_name), logo: img(p.logo_path, 'w92') },
+          { key: providerKey(p.provider_name), name: providerName(p.provider_name), logo: img(p.logo_path, 'w92') },
         ]).reverse(),
       ).values()].reverse(),
     },
@@ -213,6 +223,6 @@ export async function getDetails(type, tmdbId, user) {
       tmdb: `https://www.themoviedb.org/${type}/${tmdbId}`,
       imdb: ext.imdb_id ? `https://www.imdb.com/title/${ext.imdb_id}/` : null,
     },
-    services: await servicesState(type, tmdbId, ext, titles, user),
+    services,
   };
 }
