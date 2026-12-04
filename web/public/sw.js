@@ -1,6 +1,6 @@
 // Service worker Mediamanagerr : rend l'appli installable et accélère son ouverture.
 // Les données (/api) ne sont jamais mises en cache : elles viennent toujours du serveur.
-const VERSION = 'mm-v1';
+const VERSION = 'mm-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
