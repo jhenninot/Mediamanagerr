@@ -763,7 +763,10 @@ export function buildDownloads(queueItems, torrents) {
   const out = [];
   const used = new Set();
 
-  const linked = (items) => {
+  // live : état en direct du torrent dans qBittorrent. Il fait foi pour la partie téléchargement :
+  // les avertissements de la file Sonarr/Radarr (ex. « bloqué sans aucune connexion ») sont relus
+  // toutes les minutes environ et restent affichés alors que le torrent a repris.
+  const linked = (items, live) => {
     const first = items[0];
     const libraryId = first.type === 'movie' ? first.movieId : first.seriesId;
     let title = first.title;
@@ -778,7 +781,8 @@ export function buildDownloads(queueItems, torrents) {
         subtitle = [ep, first.episodeTitle].filter(Boolean).join(' · ');
       }
     }
-    const problem = items.find((i) => i.health !== 'ok' || QUEUE_PROBLEM.has(i.state));
+    const liveOk = live && !['stalled', 'error'].includes(live.kind);
+    const problem = items.find((i) => QUEUE_PROBLEM.has(i.state) || (!live && i.health !== 'ok'));
     return {
       type: first.type,
       libraryId,
@@ -790,7 +794,7 @@ export function buildDownloads(queueItems, torrents) {
       queueId: first.id,
       queueState: problem ? problem.state || problem.status : first.state || first.status,
       importProblem: !!problem,
-      messages: [...new Set(items.flatMap((i) => i.messages))].slice(0, 3),
+      messages: liveOk && !problem ? [] : [...new Set(items.flatMap((i) => i.messages))].slice(0, 3),
     };
   };
 
@@ -801,7 +805,7 @@ export function buildDownloads(queueItems, torrents) {
     if (!items && hidden.has((t.category || '(aucune)').toLowerCase())) continue;
     const finished = ['seeding', 'done'].includes(t.kind);
     const base = items
-      ? linked(items)
+      ? linked(items, t)
       : { type: null, libraryId: null, poster: null, title: t.name, subtitle: '', source: null, quality: null, importProblem: false, messages: [] };
     // terminé et sans souci d'import : masqué si l'option est décochée
     if (finished && !base.importProblem && !qb.showCompleted) continue;

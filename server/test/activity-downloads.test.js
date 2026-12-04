@@ -69,3 +69,15 @@ test('client qBittorrent : maindata, pause v5 puis repli v4', async () => {
   assert.ok(calls.includes('POST /api/v2/torrents/stop') && calls.includes('POST /api/v2/torrents/pause'));
   srv.close();
 });
+
+test("l'état en direct de qBittorrent l'emporte sur un avertissement périmé de la file", () => {
+  const warn = { health: 'warning', state: 'downloading', messages: ['Le téléchargement est bloqué sans aucune connexion'] };
+  const [live] = buildDownloads([ep(1, warn)], { torrents: [tor(H1, { kind: 'downloading', dlspeed: 19e6 })] });
+  assert.equal(live.kind, 'downloading');
+  assert.deepEqual(live.messages, []);
+  const [stalled] = buildDownloads([ep(1, warn)], { torrents: [tor(H1, { kind: 'stalled', dlspeed: 0 })] });
+  assert.equal(stalled.kind, 'stalled');
+  assert.equal(stalled.messages.length, 1);
+  const [blocked] = buildDownloads([ep(1, { ...warn, state: 'importBlocked' })], { torrents: [tor(H1, { kind: 'seeding', progress: 1 })] });
+  assert.equal(blocked.kind, 'import');
+});
