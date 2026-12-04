@@ -26,8 +26,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put('/', copy));
+          // pages annexes (ex. /liens-test.html) : pas en cache à la place de l'appli
+          if (!url.pathname.endsWith('.html')) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put('/', copy));
+          }
           return res;
         })
         .catch(() => caches.match('/')),

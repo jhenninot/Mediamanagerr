@@ -182,11 +182,7 @@ public class MainActivity extends Activity {
                 Uri home = Uri.parse(serverUrl);
                 if (u.getHost() != null && u.getHost().equalsIgnoreCase(home.getHost())) return false;
                 // lien externe (Netflix, TMDB, Sonarr…) : on tente l'appli correspondante sur la TV
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
-                } catch (ActivityNotFoundException e) {
-                    Toast.makeText(MainActivity.this, "Aucune appli de la TV ne peut ouvrir ce lien", Toast.LENGTH_LONG).show();
-                }
+                openExternal(u.toString());
                 return true;
             }
 
@@ -218,6 +214,33 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.loadUrl(serverUrl + "/?tv=1");
         web.requestFocus();
+    }
+
+    /**
+     * Ouvre un lien hors Mediamanagerr dans une appli de la TV.
+     * Accepte aussi les liens « intent:… » (comme Chrome) pour viser une appli précise
+     * (package, composant, extras) avec une adresse de secours S.browser_fallback_url.
+     */
+    private void openExternal(String url) {
+        String fallback = null;
+        try {
+            Intent i;
+            if (url.startsWith("intent:")) {
+                i = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                fallback = i.getStringExtra("browser_fallback_url");
+                if (i.getAction() == null) i.setAction(Intent.ACTION_VIEW);
+            } else {
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (ActivityNotFoundException | java.net.URISyntaxException | SecurityException e) {
+            if (fallback != null && !fallback.startsWith("intent:")) {
+                openExternal(fallback);
+                return;
+            }
+            Toast.makeText(MainActivity.this, "Aucune appli de la TV ne peut ouvrir ce lien", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void exitFullscreen() {

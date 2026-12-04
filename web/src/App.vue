@@ -50,6 +50,8 @@ const railBottom = computed(() => [
   { key: 'streaming', label: 'Mes abonnements', icon: MonitorPlay },
   ...(session.user?.isAdmin ? [{ key: 'settings', label: 'Réglages', icon: SettingsIcon }] : []),
 ]);
+// Page de test temporaire des liens vers les applis de streaming (hors appli Vue)
+const goLinkTest = () => (location.href = '/liens-test.html');
 function toggleTv() {
   menuOpen.value = false;
   setTv(!tv.on);
@@ -181,6 +183,7 @@ async function logout() {
             <button role="menuitem" :class="{ active: current === 'streaming' }" @click="select('streaming')"><MonitorPlay />Mes abonnements</button>
             <button v-if="!tv.on" role="menuitem" :class="{ active: current === 'alerts' }" @click="select('alerts')"><Bell />Mes alertes</button>
             <button role="menuitem" @click="toggleTv"><Monitor />Mode TV (télécommande)</button>
+            <button role="menuitem" title="Page temporaire : quels liens ouvrent l'appli Netflix, Canal+… sur cet appareil" @click="goLinkTest"><MonitorPlay />Tester les liens d'applis</button>
             <button role="menuitem" title="Change à chaque clic (70 à 125 %), retenu sur cet appareil" @click.stop="nextZoom"><ZoomIn />Taille d'affichage<span class="count">{{ tv.zoom }} %</span></button>
             <button v-if="installPrompt" role="menuitem" @click="install(); menuOpen = false"><Smartphone />Installer l'appli</button>
             <button role="menuitem" @click="logout"><LogOut />Déconnexion</button>
