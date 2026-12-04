@@ -60,11 +60,17 @@ function clearFailures(ip, username) {
 }
 
 // ─── Cookies ───
-function readCookie(req) {
+export function readCookie(req, name = COOKIE) {
   const header = req.headers.cookie || '';
   for (const part of header.split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === COOKIE) return decodeURIComponent(v.join('='));
+    if (k === name) {
+      try {
+        return decodeURIComponent(v.join('='));
+      } catch {
+        return null;
+      }
+    }
   }
   return null;
 }
@@ -75,8 +81,8 @@ function cookieSecure(req) {
   return req.secure; // HTTPS direct ou via Nginx Proxy Manager (X-Forwarded-Proto)
 }
 
-function setCookie(req, res, token, maxAgeMs) {
-  res.cookie(COOKIE, token, {
+export function setCookie(req, res, token, maxAgeMs, name = COOKIE) {
+  res.cookie(name, token, {
     httpOnly: true,
     sameSite: 'strict',
     secure: cookieSecure(req),
@@ -85,7 +91,7 @@ function setCookie(req, res, token, maxAgeMs) {
   });
 }
 
-const publicUser = (s) => ({ id: s.userId, name: s.name, isAdmin: s.isAdmin });
+export const publicUser = (s) => ({ id: s.userId, name: s.name, isAdmin: s.isAdmin });
 
 function toReqUser(s) {
   return {
@@ -94,6 +100,33 @@ function toReqUser(s) {
     jellyfin: { userId: s.userId, token: decrypt(s.jfToken), serverUrl: s.serverUrl },
   };
 }
+
+/**
+ * Ouvre une session (cookie) pour un compte Jellyfin déjà vérifié.
+ * `jf` : { userId, name, isAdmin, jfToken (chiffré), serverUrl }
+ */
+export function startSession(req, res, jf) {
+  const token = randomToken();
+  const ttl = config.sessionDays * 86400000;
+  const s = {
+    userId: jf.userId,
+    name: jf.name,
+    isAdmin: jf.isAdmin,
+    jfToken: jf.jfToken,
+    serverUrl: jf.serverUrl,
+    created: Date.now(),
+    checkedAt: Date.now(),
+    exp: Date.now() + ttl,
+  };
+  sessions.set(sha256(token), s);
+  saveSessions();
+  setCookie(req, res, token, ttl);
+  return s;
+}
+
+// Jetons Jellyfin à ne pas révoquer à la déconnexion (profils retenus sur une TV)
+let tokenInUse = () => false;
+export const setTokenInUse = (fn) => (tokenInUse = fn);
 
 // ─── Middlewares ───
 export async function requireAuth(req, res, next) {
@@ -165,21 +198,7 @@ authRoutes.post('/login', async (req, res) => {
   try {
     const jf = await jellyfin.authenticate(username, password);
     clearFailures(ip, username.toLowerCase());
-    const token = randomToken();
-    const ttl = config.sessionDays * 86400000;
-    const s = {
-      userId: jf.userId,
-      name: jf.name,
-      isAdmin: jf.isAdmin,
-      jfToken: encrypt(jf.token),
-      serverUrl: jf.serverUrl,
-      created: Date.now(),
-      checkedAt: Date.now(),
-      exp: Date.now() + ttl,
-    };
-    sessions.set(sha256(token), s);
-    saveSessions();
-    setCookie(req, res, token, ttl);
+    const s = startSession(req, res, { ...jf, jfToken: encrypt(jf.token) });
     console.log(`[auth] connexion de ${jf.name}${jf.isAdmin ? ' (admin)' : ''} depuis ${ip}`);
     res.json({ user: publicUser(s) });
   } catch (e) {
@@ -199,7 +218,9 @@ authRoutes.post('/logout', async (req, res) => {
   if (s) {
     sessions.delete(id);
     saveSessions();
-    jellyfin.logout({ token: decrypt(s.jfToken), serverUrl: s.serverUrl });
+    const jfToken = decrypt(s.jfToken);
+    // profil retenu sur une TV : le jeton Jellyfin doit rester valable
+    if (!tokenInUse(jfToken)) jellyfin.logout({ token: jfToken, serverUrl: s.serverUrl });
   }
   res.clearCookie(COOKIE, { path: '/' });
   res.json({ ok: true });
@@ -228,3 +249,4 @@ export function initAuth() {
 
 // Pour les tests
 export const _internals = { sessions, failures, isBlocked, recordFailure, readCookie };
+export { isBlocked, recordFailure, clearFailures };

@@ -1,6 +1,10 @@
 <script setup>
 import { ref } from 'vue';
 import { api, session } from '../api.js';
+import { tv } from '../tv.js';
+
+// back : bouton « Retour » (écran de connexion de la TV)
+defineProps({ back: Function });
 
 const username = ref('');
 const password = ref('');
@@ -12,6 +16,8 @@ async function submit() {
   error.value = '';
   try {
     await api.login(username.value, password.value);
+    // sur la TV : le compte est retenu (écran « Qui regarde ? »)
+    if (tv.on) await api.tvRemember().catch(() => {});
     const me = await api.me();
     session.user = me.user;
     session.permissions = me.permissions;
@@ -37,6 +43,7 @@ async function submit() {
       </label>
       <p v-if="error" class="error">{{ error }}</p>
       <button class="primary" :disabled="busy || !username">{{ busy ? 'Connexion…' : 'Se connecter' }}</button>
+      <button v-if="back" type="button" class="ghost" @click="back">Retour</button>
     </form>
   </div>
 </template>

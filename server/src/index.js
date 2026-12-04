@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { config, isConfigured } from './config.js';
 import { loadSettings, onSettingsChange } from './settings.js';
 import { authRoutes, csrfGuard, initAuth } from './auth.js';
+import { tvRoutes, initTvAuth } from './tvauth.js';
 import { api } from './routes.js';
 import { invalidate } from './suggestions.js';
 import { qbittorrent } from './services/qbittorrent.js';
@@ -13,6 +14,7 @@ import { detectEncoders } from './optimize/engine.js';
 
 loadSettings();
 initAuth();
+initTvAuth();
 onSettingsChange((sections) => {
   invalidate(); // les suggestions de tout le monde seront recalculées
   if (sections.includes('qbittorrent')) qbittorrent.resetSession();
@@ -40,6 +42,7 @@ app.get('/healthz', (_req, res) => res.json({ ok: true }));
 // Appli Android TV : adresse courte à taper dans « Downloader » sur la TV (http://<serveur>:8085/tv.apk)
 app.get('/tv.apk', (_req, res) => res.redirect(302, 'https://github.com/jhenninot/Mediamanagerr/releases/download/tv-latest/mediamanagerr-tv.apk'));
 app.use('/api', csrfGuard);
+app.use('/api/auth/tv', tvRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api', api);
 

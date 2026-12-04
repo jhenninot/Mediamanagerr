@@ -8,13 +8,19 @@ import GlobalSearch from './components/GlobalSearch.vue';
 import Streaming from './components/Streaming.vue';
 import { Tv, Clapperboard, Library as LibraryIcon, CalendarDays, Activity as ActivityIcon, Settings as SettingsIcon, Star, Smartphone, ChevronDown, MonitorPlay, LogOut, Heart, SlidersHorizontal } from 'lucide-vue-next';
 import Login from './components/Login.vue';
+import TvLogin from './components/TvLogin.vue';
+import TvApprove from './components/TvApprove.vue';
+import TvPinDialog from './components/TvPinDialog.vue';
 import Suggestions from './components/Suggestions.vue';
 import Library from './components/Library.vue';
 import Calendar from './components/Calendar.vue';
 import Activity from './components/Activity.vue';
 import Settings from './components/Settings.vue';
 import { tv, setTv, nextZoom } from './tv.js';
-import { Search, Monitor, Server, ZoomIn, RotateCw } from 'lucide-vue-next';
+import { Search, Monitor, Server, ZoomIn, RotateCw, Users, KeyRound } from 'lucide-vue-next';
+// page /tv ouverte sur le téléphone depuis le QR code de la TV
+const pairPage = location.pathname.replace(/\/+$/, '') === '/tv';
+const pinOpen = ref(false);
 const reload = () => location.reload();
 // pont fourni par l'appli Android TV
 const bridge = window.MediamanagerrTV || null;
@@ -70,6 +76,8 @@ onMounted(async () => {
     const me = await api.me();
     session.user = me.user;
     session.permissions = me.permissions;
+    // TV déjà connectée : le compte rejoint l'écran « Qui regarde ? »
+    if (tv.on && !pairPage) api.tvRemember().catch(() => {});
   } catch {
     session.user = null;
   } finally {
@@ -103,7 +111,9 @@ async function logout() {
 
 <template>
   <div v-if="!session.checked" class="spinner"></div>
+  <TvLogin v-else-if="!session.user && tv.on && !pairPage" />
   <Login v-else-if="!session.user" />
+  <TvApprove v-else-if="pairPage" />
   <template v-else>
     <aside v-if="tv.on" class="tv-rail" aria-label="Navigation">
       <img class="rail-logo" src="/icons/icon.svg" alt="" />
@@ -114,8 +124,10 @@ async function logout() {
       <button @click="nextZoom"><ZoomIn /><span class="lbl">Taille d'affichage : {{ tv.zoom }} %</span></button>
       <button v-if="!tv.app" @click="toggleTv"><Monitor /><span class="lbl">Quitter le mode TV</span></button>
       <button v-else-if="bridge" @click="bridge.changeServer()"><Server /><span class="lbl">Changer de serveur</span></button>
-      <button @click="logout"><LogOut /><span class="lbl">Déconnexion ({{ session.user.name }})</span></button>
+      <button @click="pinOpen = true"><KeyRound /><span class="lbl">Code PIN du profil</span></button>
+      <button @click="logout"><Users /><span class="lbl">Changer de profil ({{ session.user.name }})</span></button>
     </aside>
+    <TvPinDialog v-if="pinOpen" @close="pinOpen = false" />
     <header v-if="!tv.on" class="top">
       <div class="container bar">
         <div class="brand"><img class="brand-logo" src="/icons/icon.svg" alt="" />Mediamanagerr</div>

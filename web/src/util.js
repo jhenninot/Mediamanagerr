@@ -77,3 +77,12 @@ export function availBadge(item, mine = new Set()) {
   if (item.date && item.date > new Date().toISOString().slice(0, 10)) return { kind: 'other', label: 'À venir' };
   return null;
 }
+
+/** Couleur d'avatar stable pour un profil (écran « Qui regarde ? ») */
+const AVATARS = [['#e5a00d', '#b45309'], ['#7c5cff', '#4c1d95'], ['#10b981', '#065f46'], ['#ef4444', '#991b1b'], ['#0ea5e9', '#075985'], ['#ec4899', '#9d174d']];
+export function avatarStyle(id) {
+  let h = 0;
+  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const [a, b] = AVATARS[h % AVATARS.length];
+  return { background: `linear-gradient(135deg, ${a}, ${b})` };
+}

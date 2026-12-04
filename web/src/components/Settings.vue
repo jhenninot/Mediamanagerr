@@ -56,6 +56,7 @@ const sections = [
     label: 'Général',
     fields: [
       { key: 'usersCanAdd', label: 'Les utilisateurs non admin peuvent ajouter des titres dans Sonarr / Radarr', type: 'bool' },
+      { key: 'publicUrl', label: 'URL publique de Mediamanagerr (facultative)', placeholder: 'https://media.mondomaine.fr', help: "Adresse ouverte par le téléphone qui scanne le QR code de connexion de la TV. Vide = l'adresse utilisée par la TV (le téléphone doit alors être sur le même réseau)." },
     ],
   },
   {

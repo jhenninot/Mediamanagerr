@@ -30,7 +30,7 @@ export const SCHEMA = {
     searchOnAdd: { bool: true },
   },
   qbittorrent: { url: { url: true }, username: {}, password: { secret: true } },
-  general: { usersCanAdd: { bool: true } },
+  general: { usersCanAdd: { bool: true }, publicUrl: { url: true } },
   optimize: {
     enabled: { bool: true },
     pathMap: { list: true },
@@ -75,6 +75,8 @@ function applyToConfig(saved) {
 export function loadSettings() {
   config.general = {
     usersCanAdd: process.env.USERS_CAN_ADD !== 'false',
+    // adresse de Mediamanagerr vue par les téléphones (QR code de connexion de la TV)
+    publicUrl: (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, ''),
   };
   try {
     applyToConfig(readJson('settings.json', {}));

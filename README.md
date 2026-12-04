@@ -67,7 +67,14 @@ L'appli Android TV ouvre Mediamanagerr en **mode TV** : tout se fait à la tél�
 1. Sur la TV, installez **Downloader** (by AFTVnews) depuis le Play Store.
 2. Autorisez-le à installer des applis : Paramètres → Système → À propos → cliquez 7 fois sur « Build Android TV OS » pour activer les options développeur, puis Paramètres → Applis → Sécurité et restrictions → **Sources inconnues** → Downloader.
 3. Dans Downloader, tapez l'adresse `http://<ip-du-serveur-docker>:8085/tv.apk` (elle redirige vers le dernier APK construit par GitHub), puis **Installer**.
-4. Lancez **Mediamanagerr** depuis « Vos applis », saisissez l'adresse de votre Mediamanagerr (par exemple `https://media.maison.fr` ou `http://192.168.1.20:8085`) et connectez-vous avec votre compte Jellyfin.
+4. Lancez **Mediamanagerr** depuis « Vos applis », saisissez l'adresse de votre Mediamanagerr (par exemple `https://media.maison.fr` ou `http://192.168.1.20:8085`).
+5. Ajoutez votre profil **sans rien taper** : scannez le QR code affiché par la TV avec un téléphone déjà connecté à Mediamanagerr, puis touchez « Connecter la TV » (ou bien « Saisir mon mot de passe ici »).
+
+### Profils (« Qui regarde ? »)
+
+Chaque personne connectée une fois sur la TV y est retenue : au lancement, on choisit son profil et OK. Rail de gauche → **Changer de profil** pour passer à quelqu'un d'autre, **Code PIN du profil** pour protéger le sien (4 chiffres). « Gérer les profils » retire un profil de la TV.
+
+Le QR code ouvre l'adresse avec laquelle la TV joint le serveur (le téléphone doit alors être sur le même réseau). Pour une autre adresse (par exemple celle de Nginx Proxy Manager), renseignez **Réglages → Général → URL publique de Mediamanagerr** (ou `PUBLIC_URL`).
 
 L'APK est reconstruit automatiquement par GitHub Actions à chaque modification du dossier `android/` et publié dans la release [`tv-latest`](https://github.com/jhenninot/Mediamanagerr/releases/tag/tv-latest). Pour le mettre à jour, refaites l'étape 3 : il s'installe par-dessus l'ancien et garde l'adresse et la connexion. Les nouveautés de l'interface, elles, arrivent sans réinstaller (l'appli affiche votre serveur).
 
