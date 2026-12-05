@@ -187,6 +187,7 @@ async function logout() {
       <button v-for="t in railTop" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span><span v-if="t.key === 'favorites' && favorites.alerts" class="alert-dot"></span></button>
       <span class="grow"></span>
       <button v-for="t in railBottom" :key="t.key" :class="{ active: current === t.key }" @click="select(t.key)"><component :is="t.icon" /><span class="lbl">{{ t.label }}</span></button>
+      <button @click="goLinkTest"><MonitorPlay /><span class="lbl">Tester les liens d'applis</span></button>
       <button @click="reload"><RotateCw /><span class="lbl">Recharger l'appli</span></button>
       <button @click="nextZoom"><ZoomIn /><span class="lbl">Taille d'affichage : {{ tv.zoom }} %</span></button>
       <button v-if="!tv.app" @click="toggleTv"><Monitor /><span class="lbl">Quitter le mode TV</span></button>
