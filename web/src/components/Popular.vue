@@ -7,7 +7,7 @@ import RowsPanel from './RowsPanel.vue';
 import PosterTile from './PosterTile.vue';
 import TvHero from './TvHero.vue';
 import FavButton from './FavButton.vue';
-import { ChevronLeft, ChevronRight, Compass, TriangleAlert, X, Star, Plus, Info, Check, SlidersHorizontal, Ellipsis, EyeOff, ArrowUp, ArrowDown } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Compass, TriangleAlert, X, Star, Plus, Info, Check, SlidersHorizontal, Ellipsis, EyeOff, ArrowUp, ArrowDown, Flame } from 'lucide-vue-next';
 
 // Écran « Populaires en France » : rangées défilantes, Explorer et liste « Tout voir »
 const props = defineProps({
@@ -29,6 +29,20 @@ const full = ref(null); // liste « Tout voir » : { key, title, subtitle, rank,
 useBackClose(() => closeAll(), () => full.value);
 const fullLoading = ref(false);
 const badThumb = reactive(new Set());
+// « Tout voir » : Populaires (ordre TMDB) ou Mieux notés (TMDB trie par note) ; dernier choix retenu
+const fullSort = ref(readSort());
+function readSort() {
+  try {
+    return localStorage.getItem('mm-all-sort') === 'rating' ? 'rating' : 'popularity';
+  } catch {
+    return 'popularity';
+  }
+}
+watch(fullSort, (v) => {
+  try {
+    localStorage.setItem('mm-all-sort', v);
+  } catch {}
+});
 
 function readPref() {
   try {
@@ -65,11 +79,12 @@ watch(
 
 const onMine = (i) => onMyServices(i, props.mine);
 /** Garde le rang d'origine, puis applique « Masquer ce que j'ai déjà » et le filtre « Mes services » */
-function visible(row, limit) {
+function visible(row, limit, keepOrder = false) {
   let list = row.items.map((item, n) => ({ item, rank: row.rank ? (row.page - 1) * 20 + n + 1 : null }));
   if (row.rank && limit) list = list.slice(0, 10);
-  // par note décroissante, sauf le Top 10 (son propre classement) et « Prochainement » (pas encore noté)
-  if (!row.rank && row.key !== 'upcoming') list = [...list].sort((a, b) => (b.item.rating || 0) - (a.item.rating || 0));
+  // par note décroissante, sauf le Top 10 (son propre classement) et « Prochainement » (pas encore noté) ;
+  // « Tout voir » garde l'ordre de TMDB pour que « Afficher plus » ajoute en bas sans tout réordonner
+  if (!keepOrder && !row.rank && row.key !== 'upcoming') list = [...list].sort((a, b) => (b.item.rating || 0) - (a.item.rating || 0));
   if (hideOwned.value) list = list.filter(({ item }) => !item.owned);
   if (props.filter === 'off') list = list.filter(({ item }) => !onMine(item));
   else if (props.filter === 'on') list = list.filter(({ item }) => onMine(item));
@@ -100,8 +115,27 @@ async function explore(key) {
 }
 
 function openAll(row) {
-  full.value = { ...row, items: [...row.items] };
+  full.value = { ...row, items: [...row.items], sort: 'popularity' };
   document.body.style.overflow = 'hidden';
+  if (row.sortable && fullSort.value === 'rating') setSort('rating');
+}
+async function setSort(sort) {
+  const f = full.value;
+  if (!f || !f.sortable) return;
+  fullSort.value = sort;
+  if (f.sort === sort && f.items.length) return;
+  fullLoading.value = true;
+  f.items = [];
+  f.sort = sort;
+  try {
+    const r = await api.popularRow(props.type, f.key, 1, sort === 'rating' ? 'rating' : '');
+    if (full.value !== f || f.sort !== sort) return;
+    Object.assign(f, { subtitle: r.subtitle, page: r.page, totalPages: r.totalPages, items: r.items });
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    fullLoading.value = false;
+  }
 }
 function closeAll() {
   full.value = null;
@@ -112,7 +146,8 @@ async function more() {
   if (!f || fullLoading.value || f.page >= f.totalPages) return;
   fullLoading.value = true;
   try {
-    const next = await api.popularRow(props.type, f.key, f.page + 1);
+    const next = await api.popularRow(props.type, f.key, f.page + 1, f.sort === 'rating' ? 'rating' : '');
+    if (full.value !== f) return;
     const seen = new Set(f.items.map((i) => i.tmdbId));
     f.items.push(...next.items.filter((i) => !seen.has(i.tmdbId)));
     f.page = next.page;
@@ -123,7 +158,7 @@ async function more() {
     fullLoading.value = false;
   }
 }
-const fullList = computed(() => (full.value ? visible({ ...full.value, page: 1 }, false) : []));
+const fullList = computed(() => (full.value ? visible({ ...full.value, page: 1 }, false, true) : []));
 
 /** Badge de disponibilité, plus compact que celui des cartes « Pour vous » */
 function avail(item, rowKey = '') {
@@ -307,6 +342,10 @@ defineExpose({ reload: load, markOwned });
           </div>
           <button class="icon-only ghost" title="Fermer" @click="closeAll"><X /></button>
         </header>
+        <div v-if="full.sortable" class="seg" role="tablist">
+          <button role="tab" :aria-selected="full.sort !== 'rating'" :class="{ on: full.sort !== 'rating' }" @click="setSort('popularity')"><Flame /> Populaires</button>
+          <button role="tab" :aria-selected="full.sort === 'rating'" :class="{ on: full.sort === 'rating' }" @click="setSort('rating')"><Star /> Mieux notés</button>
+        </div>
         <ol class="list">
           <li v-for="({ item, rank }, n) in fullList" :key="item.tmdbId">
             <span class="num">{{ rank || n + 1 }}</span>
@@ -326,7 +365,7 @@ defineExpose({ reload: load, markOwned });
             </div>
           </li>
         </ol>
-        <p v-if="!fullList.length && !fullLoading" class="muted pad">Tout est masqué par vos filtres.</p>
+        <p v-if="!fullList.length && !fullLoading && full.items.length" class="muted pad">Tout est masqué par vos filtres.</p>
         <div class="pad center">
           <div v-if="fullLoading" class="spinner small"></div>
           <button v-else-if="full.page < full.totalPages" @click="more">Afficher plus</button>
@@ -380,6 +419,10 @@ h2 .lucide { color: var(--accent); }
 .sheet { width: 100%; max-width: 760px; background: var(--panel); border-radius: 16px; box-shadow: 0 20px 60px #000c; }
 .sheet-head { position: sticky; top: 0; z-index: 2; background: var(--panel); border-radius: 16px 16px 0 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 18px 12px 22px; border-bottom: 1px solid #2c303b; }
 .list { list-style: none; margin: 0; padding: 6px 10px; }
+.seg { display: inline-flex; gap: 2px; margin: 10px 22px 4px; padding: 3px; background: var(--bg); border-radius: 99px; }
+.seg button { display: inline-flex; align-items: center; gap: 6px; background: none; color: var(--muted); font-size: 13.5px; font-weight: 600; padding: 6px 14px; border-radius: 99px; }
+.seg button .lucide { width: 14px; height: 14px; margin: 0; }
+.seg button.on { background: var(--accent); color: #111; }
 .list li { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; }
 .list li:hover { background: var(--panel-2); }
 .num { width: 30px; text-align: right; font-size: 20px; font-weight: 800; color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }

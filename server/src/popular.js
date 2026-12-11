@@ -54,7 +54,7 @@ async function rowDefs(type, user) {
     : { title: 'Top 10 en France', subtitle: 'les séries les plus populaires en streaming', path: '/discover/tv', params: { ...STREAM, sort_by: 'popularity.desc' }, rank: true });
   defs.set('fresh', isMovie
     ? { title: 'Au cinéma en ce moment', subtitle: 'à l\'affiche en France', path: '/movie/now_playing', params: { region: config.region } }
-    : { title: 'Nouveautés en streaming', subtitle: 'lancées ces trois derniers mois', path: '/discover/tv', params: { ...STREAM, 'first_air_date.gte': daysAgo(90), sort_by: 'popularity.desc' } });
+    : { title: 'Nouveautés en streaming', subtitle: 'lancées ces trois derniers mois', path: '/discover/tv', params: { ...STREAM, 'first_air_date.gte': daysAgo(90), sort_by: 'popularity.desc' }, minVotes: 20 });
   // Vos services cochés : abonnements payants d'abord, puis les gratuits que vous avez cochés vous-même
   // (tant que rien n'est réglé, les gratuits sont cochés d'office : on ne les met pas en avant)
   const checked = catalog.filter((p) => mine.has(p.key) && (!p.free || settings.configured));
@@ -75,7 +75,7 @@ async function rowDefs(type, user) {
   add('french', { title: isMovie ? 'Films français' : 'Séries françaises', subtitle: 'les plus populaires', path: `/discover/${type}`, params: { with_origin_country: 'FR', sort_by: 'popularity.desc', 'vote_count.gte': 20 } });
   if (isMovie) {
     add('upcoming', { title: 'Prochainement au cinéma', subtitle: 'sorties à venir en France', path: '/movie/upcoming', params: { region: config.region } });
-    add('streamnew', { title: 'Nouveautés en streaming', subtitle: 'sorties récentes sur les plateformes', path: '/discover/movie', params: { ...STREAM, 'primary_release_date.gte': daysAgo(180), sort_by: 'popularity.desc' } });
+    add('streamnew', { title: 'Nouveautés en streaming', subtitle: 'sorties récentes sur les plateformes', path: '/discover/movie', params: { ...STREAM, 'primary_release_date.gte': daysAgo(180), sort_by: 'popularity.desc' }, minVotes: 50 });
   }
   for (const p of ordered.filter((p) => !subs.includes(p))) add(`p-${p.key}`, prov(p));
   for (const p of catalog.filter((p) => BIG.includes(p.key) && !checked.includes(p) && !subs.includes(p)).slice(0, 5)) add(`p-${p.key}`, prov(p));
@@ -92,6 +92,15 @@ async function genreNames(type) {
   } catch {
     return {};
   }
+}
+
+// « Tout voir » › Mieux notés : TMDB trie lui-même par note (toutes les pages restent dans l'ordre).
+// Seules les rangées « découverte » triées par popularité s'y prêtent (pas le Top 10, ni les listes fixes de TMDB).
+const MIN_VOTES = 200;
+export const sortable = (def) => !def.rank && def.path.startsWith('/discover/') && def.params?.sort_by === 'popularity.desc';
+export function byRating(def) {
+  const votes = Math.max(Number(def.params['vote_count.gte']) || 0, def.minVotes ?? MIN_VOTES);
+  return { ...def, subtitle: `les mieux notés · au moins ${votes} votes`, params: { ...def.params, sort_by: 'vote_average.desc', 'vote_count.gte': votes } };
 }
 
 async function fetchPage(type, def, page, ctx) {
@@ -126,7 +135,7 @@ async function loadRow(type, key, def, page, ctx) {
       items.push(...next.items.filter((i) => onProvider(i) && !seen.has(i.tmdbId)));
     }
   }
-  return { key, title: def.title, subtitle: def.subtitle, rank: !!def.rank, page, totalPages, items };
+  return { key, title: def.title, subtitle: def.subtitle, rank: !!def.rank, sortable: sortable(def), page, totalPages, items };
 }
 
 async function context(type, user) {
@@ -148,10 +157,13 @@ export async function popularHome(type, user) {
 }
 
 /** Une rangée, page par page (« Tout voir », Explorer) */
-export async function popularRow(type, key, page, user) {
+export async function popularRow(type, key, page, user, sort = '') {
   checkTmdb();
   const { defs } = await rowDefs(type, user);
-  const def = defs.get(key);
+  let def = defs.get(key);
   if (!def) throw Object.assign(new Error('Catégorie inconnue'), { status: 400 });
-  return loadRow(type, key, def, Math.min(Math.max(page, 1), 20), await context(type, user));
+  const rated = sort === 'rating' && sortable(def);
+  if (rated) def = byRating(def);
+  const row = await loadRow(type, key, def, Math.min(Math.max(page, 1), 20), await context(type, user));
+  return { ...row, sortable: sortable(defs.get(key)), sort: rated ? 'rating' : 'popularity' };
 }

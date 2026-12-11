@@ -174,7 +174,7 @@ export const api = {
   removeFavorite: (type, tmdbId) => call('DELETE', `/favorites/${type}/${tmdbId}`),
   favoritePrefs: (patch) => call('PUT', '/favorites/prefs', patch),
   popular: (type) => call('GET', `/popular/${type}`),
-  popularRow: (type, row, page = 1) => call('GET', `/popular/${type}/${encodeURIComponent(row)}?page=${page}`),
+  popularRow: (type, row, page = 1, sort = '') => call('GET', `/popular/${type}/${encodeURIComponent(row)}?page=${page}${sort ? `&sort=${sort}` : ''}`),
   details: (type, id) => call('GET', `/details/${type}/${id}`),
   options: (type) => call('GET', `/options/${type}`),
   add: (type, id, opts) => call('POST', `/add/${type}/${id}`, opts),

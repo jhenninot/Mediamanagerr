@@ -118,7 +118,7 @@ api.delete(
 api.get('/popular/:type', wrap(async (req, res) => res.json(await popularHome(checkType(req.params.type), req.user))));
 api.get(
   '/popular/:type/:row',
-  wrap(async (req, res) => res.json(await popularRow(checkType(req.params.type), req.params.row, Number(req.query.page) || 1, req.user))),
+  wrap(async (req, res) => res.json(await popularRow(checkType(req.params.type), req.params.row, Number(req.query.page) || 1, req.user, String(req.query.sort || '')))),
 );
 
 // ─── Images TMDB (affiches, fonds, logos) servies par le serveur ───
