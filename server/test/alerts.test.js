@@ -133,3 +133,17 @@ test('fichier volumineux : seuils par utilisateur, tous les titres, lien Optimis
   ]);
   _internals.setSender(null);
 });
+
+test('ajout depuis Mediamanagerr : l\'auteur est prévenu aussi, les autres voient « par … »', async () => {
+  _internals.reset({ subs: [sub('julien'), sub('marie')], prefs: { julien: { added: true, scope: 'mine' }, marie: { added: true, scope: 'all' } } });
+  const sent = [];
+  _internals.setSender(async (s, p) => sent.push([s.user, p.body]));
+  recordOwner({ key: 'julien', name: 'Julien' }, 'movie', 4242);
+  handleHook({ eventType: 'MovieAdded', movie: { id: 8, title: 'Jobs', tmdbId: 4242 } });
+  await wait(100);
+  assert.deepEqual(sent.sort(), [
+    ['julien', 'Film ajouté à Radarr'],
+    ['marie', 'Film ajouté à Radarr par Julien'],
+  ]);
+  _internals.setSender(null);
+});

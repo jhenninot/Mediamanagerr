@@ -312,10 +312,15 @@ function watchUrl(jellyfinId) {
 async function onAdded(item) {
   const owner = load().owners[ownerKey(item.type, item.tmdbId)];
   const fresh = owner && Date.now() - owner.at < 10 * 60 * 1000;
-  const users = recipients('added', item, { exclude: fresh ? owner.user : null });
+  // l'auteur de l'ajout est prévenu aussi (confirmation que Sonarr / Radarr l'a bien pris en compte) ;
+  // les autres voient « … par <nom> »
+  const users = recipients('added', item);
   if (!users.length) return;
   const full = await enrich(item);
-  await sendToUsers(users, payload(full, addedMessage(full, fresh ? owner.name : null), { kind: 'added' }));
+  const self = fresh ? users.filter((u) => u === owner.user) : [];
+  const others = users.filter((u) => !self.includes(u));
+  if (self.length) await sendToUsers(self, payload(full, addedMessage(full, null), { kind: 'added' }));
+  if (others.length) await sendToUsers(others, payload(full, addedMessage(full, fresh ? owner.name : null), { kind: 'added' }));
 }
 
 async function sendBig(item, files) {
