@@ -8,6 +8,7 @@ import { notify, streaming, loadStreaming } from '../api.js';
 const origin = location.origin; // YouTube exige l'origine de la page (sinon erreur 153)
 import { X, ArrowLeft, TriangleAlert, Star, Lightbulb, ExternalLink, Play, EyeOff, Check } from 'lucide-vue-next';
 import FavButton from './FavButton.vue';
+import JellyfinIcon from './JellyfinIcon.vue';
 
 const props = defineProps({
   type: String,
@@ -80,6 +81,8 @@ const arrState = computed(() => {
   }
   return a.hasFile ? 'Téléchargé' : a.monitored ? 'Suivi, en attente' : 'Présent, non surveillé';
 });
+// Déjà dans Jellyfin : on n'affiche plus Sonarr / Radarr (ni « Ajouter à »), Jellyfin suffit
+const inJellyfin = computed(() => d.value?.services?.jellyfin === true);
 const present = computed(() => d.value?.services?.arr?.present);
 
 // « Regarder sur… » : lien exact vers la fiche du titre sur le service (JustWatch), sinon recherche sur le service
@@ -153,6 +156,7 @@ function playTrailer() {
             </div>
             <p v-if="d.tagline" class="tagline">« {{ d.tagline }} »</p>
             <div class="meta">
+              <span v-if="inJellyfin" class="jf-badge" title="Ce titre est dans votre bibliothèque Jellyfin"><JellyfinIcon />Dans Jellyfin</span>
               <span v-if="d.rating" class="rating"><Star class="fill" /> {{ String(d.rating).replace('.', ',') }}</span>
               <span v-if="d.votes" class="muted">{{ fmt(d.votes) }} votes</span>
               <span v-if="d.seasonCount">· {{ d.seasonCount }} saison{{ d.seasonCount > 1 ? 's' : '' }} · {{ d.episodeCount }} épisodes</span>
@@ -172,7 +176,8 @@ function playTrailer() {
               </a>
             </div>
             <div class="actions">
-              <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir dans {{ target }}</a>
+              <template v-if="inJellyfin"></template>
+              <a v-else-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir dans {{ target }}</a>
               <button v-else-if="session.permissions.canAdd" class="btn primary" @click="add">+ Ajouter à {{ target }}</button>
               <FavButton class="btn" :type="type" :tmdb-id="current.tmdbId" label />
               <button v-if="d.trailer" class="btn" @click="playTrailer"><Play />Bande-annonce</button>
@@ -260,14 +265,14 @@ function playTrailer() {
                 <dt>Jellyfin</dt>
                 <dd>{{ d.services.jellyfin === null ? 'Indisponible' : d.services.jellyfin ? 'Dans la bibliothèque' : 'Pas dans la bibliothèque' }}</dd>
               </template>
-              <template v-if="arrState">
+              <template v-if="arrState && !inJellyfin">
                 <dt>{{ target }}</dt>
                 <dd>
                   <a v-if="present && d.services.arr.link" :href="d.services.arr.link" target="_blank" rel="noopener">{{ arrState }}<ExternalLink class="after" /></a>
                   <template v-else>{{ arrState }}</template>
                 </dd>
               </template>
-              <template v-if="d.services.downloads !== undefined">
+              <template v-if="d.services.downloads !== undefined && !(inJellyfin && !d.services.downloads?.length)">
                 <dt>qBittorrent</dt>
                 <dd v-if="!d.services.downloads?.length">Aucun téléchargement</dd>
                 <dd v-else>
@@ -300,7 +305,9 @@ function playTrailer() {
 
         <!-- Barre d'actions fixe sur téléphone -->
         <div class="sticky">
-          <a v-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir</a>
+          <a v-if="inJellyfin && jellyfinItem" class="btn primary" :href="jellyfinAppLink(jellyfinItem)" target="_blank" rel="noopener"><Play />Jellyfin</a>
+          <template v-else-if="inJellyfin"></template>
+          <a v-else-if="present && d.services.arr.link" class="btn primary" :href="d.services.arr.link" target="_blank" rel="noopener"><ExternalLink />Ouvrir</a>
           <button v-else-if="session.permissions.canAdd" class="btn primary" @click="add">+ {{ target }}</button>
           <button v-if="d.trailer" class="btn" @click="playTrailer"><Play />Bande-annonce</button>
           <button class="icon-only btn ghost" title="Pas intéressé" @click="dismiss"><EyeOff /></button>
@@ -312,6 +319,8 @@ function playTrailer() {
 </template>
 
 <style scoped>
+.jf-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: #0d0f1a; color: #fff; box-shadow: inset 0 0 0 1px #7b6fd688; }
+.jf-badge .jf-icon { width: 15px; height: 15px; }
 .backdrop { position: fixed; inset: 0; z-index: 30; background: #000b; display: flex; justify-content: center; align-items: flex-start; padding: 32px 16px; overflow: hidden; }
 .modal { position: relative; width: 100%; max-width: 980px; background: var(--panel); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px #000c; min-height: 300px; max-height: 100%; display: flex; flex-direction: column; }
 .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }

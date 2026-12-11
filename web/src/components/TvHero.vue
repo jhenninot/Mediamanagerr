@@ -2,6 +2,7 @@
 import { reactive, computed, watch } from 'vue';
 import { api } from '../api.js';
 import { Star, Clock } from 'lucide-vue-next';
+import JellyfinIcon from './JellyfinIcon.vue';
 
 // Mode TV : grande bannière (fixée en haut) du titre sélectionné dans les rangées
 const props = defineProps({
@@ -60,7 +61,7 @@ const soon = computed(() => {
         <span v-if="soon">Sortie le {{ soon }}</span>
         <span v-else-if="item.year">{{ item.year }}</span>
         <span v-if="item.genres?.length">{{ item.genres.slice(0, 2).join(' · ') }}</span>
-        <span v-if="item.owned" class="own">{{ item.owned }}</span>
+        <span v-if="item.owned" class="own"><JellyfinIcon v-if="item.owned === 'Dans Jellyfin'" />{{ item.owned }}</span>
         <span v-else-if="where">{{ where }}</span>
         <span v-if="runLabel" class="len"><Clock />{{ runLabel }}</span>
       </div>
@@ -81,7 +82,7 @@ const soon = computed(() => {
 h1 { font-size: 30px; line-height: 1.1; margin: 4px 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 13.5px; margin-bottom: 8px; }
 .meta .st { color: var(--accent); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
-.meta .own { color: var(--ok); font-weight: 600; }
+.meta .own { color: var(--ok); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .meta .lucide { width: 13px; height: 13px; }
 .meta .len { display: inline-flex; align-items: center; gap: 4px; }
 .syn { margin: 0 0 10px; color: #c9cdd8; font-size: 14px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

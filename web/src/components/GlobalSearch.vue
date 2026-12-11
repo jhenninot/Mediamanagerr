@@ -7,6 +7,7 @@ import DetailModal from './DetailModal.vue';
 import AddDialog from './AddDialog.vue';
 import { tv } from '../tv.js';
 import { Search, X, Star, Check, Plus, Tv, Clapperboard, User, SlidersHorizontal } from 'lucide-vue-next';
+import JellyfinIcon from './JellyfinIcon.vue';
 
 // Recherche libre de films et séries (TMDB), depuis le header
 const q = ref('');
@@ -219,7 +220,7 @@ function onAdded() {
             <div class="meta">
               <b>{{ i.title }}</b>
               <span class="muted small">{{ i.type === 'tv' ? 'Série' : 'Film' }}<template v-if="i.year"> · {{ i.year }}</template><template v-if="i.rating"> · <Star class="fill star" /> {{ i.rating }}</template><template v-if="i.originalTitle && i.originalTitle !== i.title"> · {{ i.originalTitle }}</template></span>
-              <span v-if="badge(i)" class="pill" :class="badge(i).kind"><Check v-if="badge(i).kind === 'own'" /><img v-else-if="badge(i).logo" :src="badge(i).logo" alt="" />{{ badge(i).label }}</span>
+              <span v-if="badge(i)" class="pill" :class="badge(i).kind"><JellyfinIcon v-if="badge(i).label === 'Dans Jellyfin'" /><Check v-else-if="badge(i).kind === 'own'" /><img v-else-if="badge(i).logo" :src="badge(i).logo" alt="" />{{ badge(i).label }}</span>
             </div>
           </div>
           <div class="acts">

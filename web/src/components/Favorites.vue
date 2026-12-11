@@ -5,6 +5,7 @@ import { streamingUrl, onStreamingClick } from '../util.js';
 import AddDialog from './AddDialog.vue';
 import DetailModal from './DetailModal.vue';
 import { Heart, Play, ExternalLink, Star, TriangleAlert, Sparkles, Check, CalendarClock, Eye, Search, Users, UserRound } from 'lucide-vue-next';
+import JellyfinIcon from './JellyfinIcon.vue';
 
 // Page « Mes favoris » : titres mis de côté, avec le meilleur moyen de les regarder
 const data = ref(null);
@@ -195,16 +196,16 @@ function dismiss(item) {
             <span v-if="!onMine(i).length && i.watch?.stream?.length" class="pill">Sur {{ i.watch.stream[0].name }} (non abonné)</span>
             <span v-else-if="!onMine(i).length && i.watch?.rent" class="pill">Location / achat seulement</span>
             <span v-if="soon(i)" class="pill soon"><CalendarClock />Sortie le {{ frDay(i.date) }}</span>
-            <span v-if="i.jellyfin" class="pill ok"><Check />Dans Jellyfin</span>
-            <span v-if="i.arr" class="pill" :class="i.arr.hasFile || (i.arr.episodeCount && i.arr.episodeFileCount >= i.arr.episodeCount) ? 'ok' : 'dl'">{{ arrLabel(i) }}</span>
+            <span v-if="i.jellyfin" class="pill ok"><JellyfinIcon />Dans Jellyfin</span>
+            <span v-if="i.arr && !i.jellyfin" class="pill" :class="i.arr.hasFile || (i.arr.episodeCount && i.arr.episodeFileCount >= i.arr.episodeCount) ? 'ok' : 'dl'">{{ arrLabel(i) }}</span>
             <span v-if="i.seen" class="pill"><Eye />Vu</span>
           </div>
         </div>
         <div class="acts">
           <a v-if="onMine(i).length" class="button primary" :href="streamingUrl(onMine(i)[0].name, i.title, i.watch.link)" target="_blank" rel="noopener noreferrer" @click="onStreamingClick(i.title, onMine(i)[0].name, notify)"><Play />Regarder<span class="long">&nbsp;sur {{ onMine(i)[0].name }}</span></a>
           <a v-if="i.jellyfin?.link" class="button" :class="{ primary: !onMine(i).length }" :href="i.jellyfin.link" target="_blank" rel="noopener"><Play v-if="!onMine(i).length" />{{ onMine(i).length ? 'Jellyfin' : 'Regarder dans Jellyfin' }}</a>
-          <a v-if="i.arr?.link" class="button ghost" :href="i.arr.link" target="_blank" rel="noopener"><ExternalLink />{{ target(i) }}</a>
-          <template v-else-if="!i.arr && session.permissions.canAdd">
+          <a v-if="i.arr?.link && !i.jellyfin" class="button ghost" :href="i.arr.link" target="_blank" rel="noopener"><ExternalLink />{{ target(i) }}</a>
+          <template v-else-if="!i.arr && !i.jellyfin && session.permissions.canAdd">
             <button :class="onMine(i).length || i.jellyfin ? 'ghost' : 'primary'" @click="adding = i">+ {{ target(i) }}</button>
           </template>
           <button class="icon-only ghost unfav" :class="{ on: i.fav }" :title="i.fav ? 'Retirer de vos favoris' : 'Remettre dans vos favoris'" @click="toggleFavorite(i.type, i.tmdbId)"><Heart :class="{ fill: i.fav }" /></button>

@@ -188,13 +188,13 @@ export function ownership(type, user) {
   });
 }
 
-/** Map tmdbId → libellé (« Dans Radarr », « Dans Jellyfin », « Déjà vu ») */
+/** Map tmdbId → libellé (« Dans Jellyfin » d'abord, sinon « Dans Radarr / Sonarr », « Déjà vu ») */
 export async function ownedMap(type, user) {
   const arrName = type === 'movie' ? 'Radarr' : 'Sonarr';
   const out = new Map();
   for (const [id, o] of await ownership(type, user)) {
-    if (o.arr) out.set(id, `Dans ${arrName}`);
-    else if (o.jellyfinId) out.set(id, 'Dans Jellyfin');
+    if (o.jellyfinId) out.set(id, 'Dans Jellyfin');
+    else if (o.arr) out.set(id, `Dans ${arrName}`);
     else if (o.seen) out.set(id, 'Déjà vu');
   }
   return out;
